@@ -30,6 +30,25 @@ describe("wrapLine", () => {
     expect(wrapLine("짧은 줄", 80)).toEqual(["짧은 줄"]);
   });
 
+  // Windows 콘솔: 너비를 꽉 채운 줄은 "자동 줄바꿈된 줄"로 표시돼, 다음 줄과 이어 붙여 보이거나 복사된다.
+  // 그러면 다음 줄의 들여쓰기가 줄 가운데에 몰린다 ("3:1 이상)      대비가", "axe-summary,    advertising").
+  const asConsoleJoins = (lines: string[], width: number) =>
+    lines.reduce<string[]>((rows, l, i) => (i > 0 && displayWidth(lines[i - 1]!) >= width ? [...rows.slice(0, -1), rows.at(-1)! + l] : [...rows, l]), []);
+
+  it.each(Array.from({ length: 41 }, (_, i) => 40 + i))("너비 %i: 어떤 줄도 너비를 꽉 채우지 않아 콘솔이 이어 붙이지 않는다 (재현)", (width) => {
+    const lines = [
+      "    해결: 본문 글자는 배경과 4.5:1 이상(큰 글자는 3:1 이상) 대비가 나도록 색을 바꾸세요.",
+      "  조문 미확인 의무 6개: accessibility/color-contrast, accessibility/keyboard-form, accessibility/axe-summary, advertising/unsupported-claims",
+      "  1. [치명] security/secret-exposure — API 키·비밀값이 노출될 수 있는 곳에 있습니다. ※ 참고",
+    ].flatMap((l) => wrapLine(l, width));
+    for (const l of lines) expect(displayWidth(l)).toBeLessThan(width);
+    for (const row of asConsoleJoins(lines, width)) expect(row.trimStart()).not.toMatch(/\S {3,}\S/);
+  });
+
+  it("한국어 환경에서 2칸으로 보이는 기호(·, —, ※)는 넉넉히 2칸으로 센다", () => {
+    expect(displayWidth("·—※")).toBe(6);
+  });
+
   it("한글은 2칸으로 센다", () => {
     expect(displayWidth("가a")).toBe(3);
   });
