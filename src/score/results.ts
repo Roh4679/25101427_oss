@@ -87,7 +87,7 @@ export function buildResults(obligations: Obligation[], evals: ReadonlyMap<strin
       mitigated,
       confirmed,
       findings,
-      ...(open && o.message ? { message: o.message } : {}),
+      ...(open && (ev.message ?? o.message) ? { message: ev.message ?? o.message } : {}),
       ...(open && o.fix ? { fix: o.fix } : {}),
       ...(!open && ev.configPage ? { configPage: ev.configPage } : {}),
     });

@@ -48,6 +48,7 @@ export type Factors = { L: number; I: number; P: number };
 
 export interface Finding {
   location?: { file?: string; line?: number; url?: string }; // 있어서 문제
+  detail?: string; // 위치 옆에 보일 내용 (예: OPENAI_API_KEY=sk-p****)
   searched?: { routes: number; footer: string[]; texts: number }; // 없어서 문제 (report-schema.md 5장)
   message: string;
   fix: string;

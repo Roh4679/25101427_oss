@@ -116,7 +116,10 @@ describe.skipIf(!browser)("렌더링 크롤 (실제 브라우저)", () => {
 
     it("렌더링 의무 4개가 평가된다 (정적이면 N/A, T101)", () => {
       const r = run({}).results;
-      expect(status(r, "privacy/cookie-before-consent")).toMatchObject({ status: "fail", grade: "high" });
+      // --region kr: 사전 동의 근거 미확인 → 확인 필요 / global: 실패 (사용자 결정 2026-11-29)
+      expect(status(r, "privacy/cookie-before-consent")).toMatchObject({ status: "needs_review", grade: "high" });
+      const global = scan(SITE_DIR, {}, { network: false, region: "global" }, undefined, live).report.results;
+      expect(status(global, "privacy/cookie-before-consent")).toMatchObject({ status: "fail", findings: [{ detail: "_ga" }] });
       expect(status(r, "accessibility/color-contrast").status).toBe("fail");
       expect(status(r, "accessibility/keyboard-form").status).toBe("partial");
       expect(status(r, "accessibility/axe-summary").status).toBe("needs_review");

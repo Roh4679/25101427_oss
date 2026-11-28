@@ -143,7 +143,10 @@
   trigger: collects_personal_info
   evidence:
     - every: { fact: personal_forms, field: consent.present }
+      message: 개인정보 입력 폼에 동의 체크박스가 없습니다.
     - none: { fact: personal_forms, field: consent.optional_prechecked }
+      locate: consent.prechecked   # defaultChecked·checked가 있는 체크박스 줄
+      message: 선택 동의가 미리 체크되어 있습니다.
   message: 개인정보 입력 폼에 동의 체크박스가 없거나, 선택 동의가 미리 체크되어 있습니다.
   fix: 필수·선택 동의를 나눠 체크박스를 두고, 선택 동의는 기본으로 체크하지 마세요 (defaultChecked, checked 제거).
   principle:
@@ -189,8 +192,15 @@
   # L2: 사전 동의 의무 범위가 확인되지 않음 / I2: 과태료·신뢰 하락 / P3: 분석 툴을 넣으면 흔히 발생 (기획서 5.2 PRIV-06)
   factors: { L: 2, I: 2, P: 3 }
   trigger: analytics_scripts
+  # 국내법은 처리방침 고지 중심이라 사전 동의 근거가 확인되지 않았다 → kr은 확인 필요, global은 실패 (사용자 결정 2026-11-29)
   evidence:
     - falsy: cookies_before_consent
+      mode: live
+      when: { fact: region, eq: global }
+      show: ["{name}"]
+    - review_if:
+        when: { all: [cookies_before_consent, { fact: region, eq: kr }] }
+        message: 이용자가 동의하기 전에 추적 쿠키가 설정됩니다. 한국 기준(--region kr)에서는 사전 동의 의무 근거가 확인되지 않아 확인 필요로 봅니다. 해외 이용자가 있다면 --region global로 다시 검사하세요.
       mode: live
   message: 이용자가 동의하기 전에 추적 쿠키가 설정됩니다.
   fix: >-

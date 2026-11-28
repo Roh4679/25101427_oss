@@ -1,6 +1,6 @@
 import { normalize } from "../../knowledge/normalize.js";
 import { attr, findBlocks, findTags, isCodeFile, isHtmlFile, lex, lineIndex, visibleText } from "../../scanner/source.js";
-import type { Detector, SourceFile } from "../../types.js";
+import type { Detector, Loc, SourceFile } from "../../types.js";
 
 // 개인정보 입력 폼 (facts.md 3장). 사실만 모은다: 필드 종류, 동의 체크박스 유무, 선택 동의 기본 체크.
 
@@ -18,7 +18,7 @@ export interface PersonalForm {
   file: string;
   line: number;
   fields: Field[];
-  consent: { present: boolean; optional_prechecked: boolean };
+  consent: { present: boolean; optional_prechecked: boolean; prechecked: Loc[] }; // prechecked: 미리 체크된 선택 동의 줄
 }
 
 const NON_FIELD_TYPES = new Set(["checkbox", "radio", "hidden", "submit", "button", "reset", "image", "file"]);
@@ -90,13 +90,17 @@ function formsIn(f: SourceFile): PersonalForm[] {
     const fields: Field[] = [];
     let present = false;
     let optional = false;
+    const precheckedAt: Loc[] = [];
     for (const t of findTags(text, ["input", "select", "textarea"])) {
       const type = (attr(t.attrs, "type") ?? "").toLowerCase();
       const label = labelOf(t);
       if (type === "checkbox") {
         const l = normalize(label);
         if (l.includes("동의")) present = true;
-        if (l.includes("선택") && prechecked(t.attrs)) optional = true;
+        if (l.includes("선택") && prechecked(t.attrs)) {
+          optional = true;
+          precheckedAt.push({ file: f.path, line: line(offset + t.start) });
+        }
         continue;
       }
       if (NON_FIELD_TYPES.has(type)) continue;
@@ -104,7 +108,7 @@ function formsIn(f: SourceFile): PersonalForm[] {
       fields.push({ name, kind: kindOf(t.name, t.attrs, label), ...(label ? { label } : {}), file: f.path, line: line(offset + t.start) });
     }
     if (!fields.some((x) => isPersonal(x.kind))) return [];
-    return [{ file: f.path, line: line(at), fields, consent: { present, optional_prechecked: optional } }];
+    return [{ file: f.path, line: line(at), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
   });
 }
 

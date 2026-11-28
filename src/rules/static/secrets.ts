@@ -28,7 +28,7 @@ export const isEnvFile = (path: string) => /(?:^|\/)\.env(?:\.[^/]+)?$/.test(pat
 
 const valueRule = (v: string) => VALUE_RULES.find((r) => r.re.test(v));
 
-type Secret = { rule: string; masked: string; via: "hardcoded" | "public_env" | "env_file"; file: string; line: number };
+type Secret = { rule: string; name?: string; masked: string; via: "hardcoded" | "public_env" | "env_file"; file: string; line: number };
 
 function envVars(f: SourceFile): { name: string; value: string; line: number }[] {
   return (f.content ?? "").split(/\r?\n/).flatMap((raw, i) => {
@@ -46,7 +46,7 @@ function envSecrets(f: SourceFile, names: EnvNames): Secret[] {
     const byName = SECRET_NAME.test(name) && !envNameIn(name, names.public) && !envNameIn(name, names.restricted);
     if (!byValue && !byName) return [];
     const via = CLIENT_PREFIX.test(name) ? "public_env" : "env_file";
-    return [{ rule: byValue?.rule ?? `env:${name}`, masked: mask(value), via, file: f.path, line }];
+    return [{ rule: byValue?.rule ?? `env:${name}`, name, masked: mask(value), via, file: f.path, line }];
   });
 }
 
@@ -58,7 +58,9 @@ function hardcodedSecrets(f: SourceFile): Secret[] {
   return strings.flatMap((s) => {
     const r = valueRule(s.value);
     const hit = r && s.value.match(r.re)![0];
-    return r && hit ? [{ rule: r.rule, masked: mask(hit), via: "hardcoded" as const, file: f.path, line: line(s.start) }] : [];
+    // 바로 앞의 "이름 =" 또는 "이름:"을 변수 이름으로 (const OPENAI_API_KEY = "…", apiKey: "…")
+    const name = src.slice(Math.max(0, s.start - 60), s.start).match(/([A-Za-z_$][\w$]*)\s*[:=]\s*$/)?.[1];
+    return r && hit ? [{ rule: r.rule, ...(name ? { name } : {}), masked: mask(hit), via: "hardcoded" as const, file: f.path, line: line(s.start) }] : [];
   });
 }
 

@@ -18,6 +18,7 @@ export interface EvalOutput {
   reasons: string[];
   findings: Finding[];
   configPage?: { url: string; verified: boolean; httpStatus?: number };
+  message?: string; // 원인별 메시지 (없으면 YAML의 message)
   hints?: string[]; // 채워진 parent_hint 줄들. 상위 의무가 fail이면 점수 모델이 상위 Finding에 붙인다
 }
 
@@ -107,7 +108,7 @@ interface Ctx {
   o: Obligation;
   facts: FactMap;
   mode: "static" | "live";
-  finding: (el?: unknown) => Finding;
+  finding: (el: unknown, e: Evidence) => Finding[];
 }
 
 function patternsOf(ctx: Ctx, e: Evidence): { list: PatternItem[]; all: boolean } {
@@ -138,7 +139,9 @@ function configPageCheck(ctx: Ctx, hit: PageRoute[]): Step | undefined {
 
 function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
   if (e.mode === "live" && ctx.mode !== "live") return "skip";
+  if (e.when !== undefined && !evalCondition(e.when, ctx.facts)) return "skip";
   const { facts } = ctx;
+  const fnd = (el: unknown) => ctx.finding(el, e);
 
   if ("page_exists" in e) {
     const hit = findPages(asArray(facts.get("pages")) as PageRoute[], e.page_exists);
@@ -158,14 +161,14 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
   if ("falsy" in e) {
     const v = facts.get(e.falsy);
     if (!isTruthy(v)) return step("pass", 1);
-    return step("fail", 0, ["fact_true"], (Array.isArray(v) ? v : [v]).map(ctx.finding));
+    return step("fail", 0, ["fact_true"], (Array.isArray(v) ? v : [v]).flatMap(fnd));
   }
   if ("coverage" in e) {
     const v = facts.get(e.coverage) as { total?: number; missing?: number; items?: unknown[] } | undefined;
     if (!v?.total) return step("pass", 1);
     const s = 1 - (v.missing ?? 0) / v.total;
     if (s >= 1) return step("pass", 1);
-    const findings = (v.items ?? []).map(ctx.finding);
+    const findings = (v.items ?? []).flatMap(fnd);
     return s <= 0 ? step("fail", 0, ["coverage_zero"], findings) : step("partial", s, ["coverage_partial"], findings);
   }
   if ("text_contains" in e) {
@@ -179,12 +182,12 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
     const hits = asArray(facts.get(fact)).filter((el) =>
       strings(pluck(el, splitPath(field))).some((t) => list.some((item) => matchItem(normalize(t), item, exact))),
     );
-    return hits.length === 0 ? step("pass", 1) : step("fail", 0, ["text_present"], hits.map(ctx.finding));
+    return hits.length === 0 ? step("pass", 1) : step("fail", 0, ["text_present"], hits.flatMap(fnd));
   }
   if ("review_if" in e) {
     // 사실만으로는 판정할 수 없는 경우: 사람이 확인해야 한다
     if (!evalCondition(e.review_if.when, facts)) return step("pass", 1);
-    return step("unknown", 0, ["needs_review"], [{ message: e.review_if.message, fix: ctx.o.fix ?? "" }]);
+    return step("unknown", 0, ["needs_review"], [{ message: e.message ?? e.review_if.message, fix: ctx.o.fix ?? "" }]);
   }
   if ("every" in e || "none" in e) {
     const isEvery = "every" in e;
@@ -195,7 +198,7 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
       if (list) return vs.some((v) => list.includes(JSON.stringify(v)));
       return isEvery ? !(vs.length > 0 && vs.every(isTruthy)) : vs.some(isTruthy);
     });
-    return bad.length === 0 ? step("pass", 1) : step("fail", 0, [isEvery ? "not_every" : "some_present"], bad.map(ctx.finding));
+    return bad.length === 0 ? step("pass", 1) : step("fail", 0, [isEvery ? "not_every" : "some_present"], bad.flatMap(fnd));
   }
 
   // any: 가장 좋은 결과 (pass > partial > unknown > fail)
@@ -265,6 +268,30 @@ export function renderHint(hint: string, facts: FactMap, labels: Labels = {}): s
   return out;
 }
 
+// 증거가 보는 Fact 키 (show의 표시 이름을 찾을 때 쓴다)
+function factOf(e: Evidence): string | undefined {
+  if ("falsy" in e) return e.falsy;
+  if ("every" in e) return e.every.fact;
+  if ("none" in e) return e.none.fact;
+  if ("text_absent" in e) return e.text_absent.fact;
+  if ("coverage" in e) return e.coverage;
+  return undefined;
+}
+
+// show 틀: {필드}를 원소 값으로. 모든 칸을 채울 수 있는 첫 틀을 쓴다. 표시 이름은 "Fact.필드" 경로로 찾는다.
+export function renderShow(templates: string[], el: unknown, fact: string | undefined, labels: Labels): string | undefined {
+  for (const t of templates) {
+    let ok = true;
+    const out = t.replace(/\{([^}]+)\}/g, (_, field: string) => {
+      const v = pluck(el, splitPath(field)).find((x) => typeof x === "string" && x !== "") as string | undefined;
+      if (v === undefined) ok = false;
+      return v === undefined ? "" : (labels[`${fact}.${field}`]?.[v] ?? v);
+    });
+    if (ok) return out;
+  }
+  return undefined;
+}
+
 function traceFound(o: Obligation, facts: FactMap): boolean {
   const texts = strings(pluck(facts.get("all_text"), ["text"])).map(normalize);
   return (o.trace ?? []).some((item) => texts.some((t) => matchItem(t, item)));
@@ -284,9 +311,13 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
     return { id: o.id, applicable: false, outcome: "pass", score: 1, certain: false, reasons: [], findings: [], ...hint };
   }
 
-  const finding = (el?: unknown): Finding => {
-    const location = locOf(el);
-    return { ...(location ? { location } : {}), message: o.message ?? o.id, fix: o.fix ?? "" };
+  const base = (message?: string): Finding => ({ message: message ?? o.message ?? o.id, fix: o.fix ?? "" });
+  // 걸린 원소 하나 → Finding. locate가 있으면 그 경로의 위치마다 하나씩, show가 있으면 위치 옆 내용을 채운다.
+  const finding = (el: unknown, e: Evidence): Finding[] => {
+    const at = e.locate ? pluck(el, splitPath(e.locate)).map(locOf).filter((l) => l !== undefined) : [];
+    const detail = e.show ? renderShow(e.show, el, factOf(e), labels) : undefined;
+    const locations = at.length > 0 ? at : [locOf(el)];
+    return locations.map((location) => ({ ...base(e.message), ...(location ? { location } : {}), ...(detail ? { detail } : {}) }));
   };
   const steps = o.evidence.map((e) => evalEvidence({ o, facts, mode, finding }, e)).filter((x): x is Step => x !== "skip");
   const r = combine(steps);
@@ -296,7 +327,9 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
   const certain =
     r.outcome === "pass" ? false : r.certain !== undefined ? r.certain : o.trace ? !traceFound(o, facts) && r.pages.length === 0 : r.outcome === "fail";
   // 걸린 원소가 없는 실패 = 없어서 문제 → 찾아본 범위를 붙인다
-  const findings = r.outcome === "pass" ? [] : r.findings.length > 0 ? r.findings : [{ ...finding(), searched: searchedScope(facts) }];
+  const findings = r.outcome === "pass" ? [] : r.findings.length > 0 ? r.findings : [{ ...base(), searched: searchedScope(facts) }];
+  // 원인별 메시지(증거의 message, review_if, 설정 페이지 응답)가 있으면 그것이 항목의 대표 메시지가 된다
+  const specific = [...new Set(findings.map((f) => f.message).filter((m) => m !== (o.message ?? o.id)))];
   const config = r.pages.find((p) => p.source === "config");
 
   return {
@@ -307,6 +340,7 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
     certain,
     reasons: r.reasons,
     findings,
+    ...(specific.length > 0 ? { message: specific.join(" ") } : {}),
     ...(config
       ? {
           configPage: {

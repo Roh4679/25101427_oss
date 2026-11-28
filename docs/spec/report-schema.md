@@ -60,6 +60,7 @@ interface Result {
 interface Finding {
   location?: { file?: string; line?: number; url?: string };  // 있어서 문제인 경우 (5장)
   searched?: { routes: number; footer: string[]; texts: number };  // 없어서 문제인 경우 (5장)
+  detail?: string;                 // 위치 옆에 보일 내용 (증거의 show). 예: "OPENAI_API_KEY=sk-p****"
   message: string;
   fix: string;
   aiPrompt?: string;
@@ -119,7 +120,7 @@ interface Finding {
 
 | 종류 | 예 | 필드 | 터미널 표시 |
 |---|---|---|---|
-| **있어서 문제**: 문제가 되는 코드·설정이 존재 | 미리 체크된 선택 동의, 키 노출, alt 없는 이미지, 모호한 버튼 문구 | `location` | `위치: pages/signup.tsx:12, .env` (같은 위치는 한 번, 10곳 넘으면 "외 N곳") |
+| **있어서 문제**: 문제가 되는 코드·설정이 존재 | 미리 체크된 선택 동의, 키 노출, alt 없는 이미지, 모호한 버튼 문구 | `location` (+ `detail`) | `위치: pages/signup.tsx:30, .env:1 OPENAI_API_KEY=sk-p****` (같은 위치는 한 번, 10곳 넘으면 "외 N곳") |
 | **없어서 문제**: 있어야 할 것이 보이지 않음 | 처리방침 없음, 환불 안내 없음, 사업자 정보 없음 | `searched` | `찾아본 곳: 라우트 3개, 푸터 app/layout.tsx, 화면 텍스트 120곳` |
 
 - 어느 쪽인지는 증거 유형이 정한다. `falsy`·`text_absent`·`every`·`none`·`coverage`가 걸린 원소는 **있어서 문제**(`location`), `page_exists`·`page_text_contains`·`text_contains`·`truthy`가 실패한 것은 **없어서 문제**(`searched`).

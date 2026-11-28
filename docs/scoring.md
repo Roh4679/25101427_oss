@@ -301,3 +301,14 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T107 | `playwright` 미설치 | 설치 안내, 종료 코드 2 |
 | T108 | `--live`로 연 페이지 본문에만 "청약철회" | 흔적·본문으로 인정 (`all_text`에 `live` 조각) |
 | T109 | `--live` 시작 주소가 404이거나 연결되지 않음 | "--live 시작 주소를 열 수 없습니다" 오류, 종료 코드 2 (렌더링 항목을 통과로 두지 않는다) |
+| T110 | `--region kr`, 동의 전 `_ga` 쿠키 | `privacy/cookie-before-consent` `needs_review` 0.5 (국내 사전 동의 근거 미확인) |
+| T111 | `--region global`, 동의 전 `_ga` 쿠키 | `fail` 0, 위치 옆에 쿠키 이름 |
+
+**원인별 메시지와 위치 옆 내용**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T112 | 폼에 동의 체크박스 없음 | 메시지 "개인정보 입력 폼에 동의 체크박스가 없습니다.", 위치는 `<form>` 줄 |
+| T113 | 선택 동의 `defaultChecked` (fixture `signup-app`) | 메시지 "선택 동의가 미리 체크되어 있습니다.", 위치 `pages/signup.tsx:30` (`defaultChecked`가 있는 체크박스 줄) |
+| T114 | 키 노출 (fixture `leaky-keys-app`) | `.env:1 (git에 올라가 있음)`, `.env:1 VITE_OPENAI_API_KEY=sk-p****`, `src/main.js:3 OPENAI_API_KEY=sk-p****` |
+

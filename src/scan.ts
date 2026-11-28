@@ -89,7 +89,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     projectDetector, servicesDetector(kb.services), routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
     secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, patternsDetector,
   ];
-  const facts = [...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
+  const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 
   if (rendered) {
     // 렌더링 본문은 정적 텍스트에 더한다 (대체하지 않는다, facts.md 4.1)

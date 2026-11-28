@@ -81,7 +81,11 @@ function checkObligation(o: Obligation): string[] {
   if (!o.trace && pageable) errors.push("pages로 지정할 수 있는 의무(page_exists에 kind)는 trace가 필요합니다");
   if (!o.trace && usesTrace) errors.push("$trace를 쓰려면 trace가 필요합니다");
 
-  const facts = [...(o.trigger ? conditionFacts(o.trigger) : []), ...evs.flatMap(evidenceFacts)];
+  const facts = [
+    ...(o.trigger ? conditionFacts(o.trigger) : []),
+    ...evs.flatMap(evidenceFacts),
+    ...evs.flatMap((e) => (e.when ? conditionFacts(e.when) : [])),
+  ];
   for (const key of facts) if (!FACT_KEYS.has(key)) errors.push(`facts.md에 없는 Fact: ${key}`);
 
   if (o.parent_hint) {
@@ -106,7 +110,7 @@ function checkObligation(o: Obligation): string[] {
   if (!o.message) errors.push("message가 필요합니다 (실패·확인 필요일 때 보여 줄 설명)");
   if (!o.fix) errors.push("fix가 필요합니다 (해결 방법)");
 
-  const reviewMessages = evs.flatMap((e) => ("review_if" in e ? [e.review_if.message] : []));
+  const reviewMessages = evs.flatMap((e) => [...("review_if" in e ? [e.review_if.message] : []), ...(e.message ? [e.message] : [])]);
   for (const text of [o.message, o.fix, ...hintLines(o), ...reviewMessages]) {
     if (text && FORBIDDEN_WORDS.test(text)) errors.push(`메시지에 "위법·불법·위반입니다"를 쓰지 않습니다: ${text}`);
   }

@@ -33,7 +33,14 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
 
 type ItemsOrTrace = "$trace" | PatternItem[];
 type TextMatch = { any_of: ItemsOrTrace; all_of?: never } | { all_of: ItemsOrTrace; any_of?: never };
-type Mode = { mode?: "live" };
+// 모든 증거에 붙일 수 있는 키 (evidence-dsl.md 3.1)
+type Mode = {
+  mode?: "live";
+  when?: Condition; // 참일 때만 이 증거를 본다 (거짓이면 건너뜀)
+  message?: string; // 이 증거가 실패했을 때의 메시지 (원인별 메시지)
+  show?: string[]; // 위치 옆에 보일 내용. 원소 필드로 채우는 틀, 앞에서부터 모든 칸을 채울 수 있는 첫 틀
+  locate?: string; // 걸린 원소에서 위치(Loc)를 꺼낼 경로 (예: consent.prechecked)
+};
 
 export type Evidence = Mode &
   (
@@ -57,8 +64,14 @@ const textMatch = <T extends z.ZodRawShape>(shape: T) =>
     z.object({ ...shape, all_of: itemsOrTrace }).strict(),
   ]);
 
-const mode = z.literal("live").optional();
-const ev = <K extends string, V extends z.ZodType>(key: K, value: V) => z.object({ [key]: value, mode } as { [P in K]: V } & { mode: typeof mode }).strict();
+const common = {
+  mode: z.literal("live").optional(),
+  when: z.lazy(() => conditionSchema).optional(),
+  message: z.string().min(1).optional(),
+  show: z.array(z.string().min(1)).min(1).optional(),
+  locate: z.string().min(1).optional(),
+};
+const ev = <K extends string, V extends z.ZodType>(key: K, value: V) => z.object({ [key]: value, ...common } as { [P in K]: V } & typeof common).strict();
 
 export const evidenceSchema: z.ZodType<Evidence> = z.lazy(() =>
   z.union([

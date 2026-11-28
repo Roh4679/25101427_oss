@@ -14,7 +14,7 @@ function status(facts: Record<string, unknown>): Record<string, Result> {
   return Object.fromEntries(buildResults(KB.obligations, evals, {}, "static").results.map((r) => [r.id, r]));
 }
 
-const form = (consent = { present: true, optional_prechecked: false }) => ({ file: "a.tsx", line: 1, fields: [{ name: "email", kind: "email" }], consent });
+const form = (consent: Record<string, unknown> = { present: true, optional_prechecked: false, prechecked: [] }) => ({ file: "a.tsx", line: 1, fields: [{ name: "email", kind: "email" }], consent });
 const PERSONAL = { collects_personal_info: true, personal_forms: [form()] };
 const POLICY_TEXT =
   "개인정보의 처리 목적 / 수집하는 개인정보 항목 / 보유 및 이용 기간 / 처리의 위탁 및 국외 이전 / Google Analytics 사용, 쿠키는 브라우저 설정에서 거부 / 외부 서비스 / 개인정보 보호책임자";
@@ -63,6 +63,25 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     }
     expect(bad["privacy/analytics-disclosure"]!.status).toBe("fail"); // auto
     expect(bad["privacy/policy-contents"]!.status).toBe("needs_review"); // semi
+  });
+
+  it("consent-checkbox 원인별 메시지: 체크박스 없음 → 폼 위치 / 선택 동의 기본 체크 → 그 체크박스 줄", () => {
+    const noBox = status({ ...PERSONAL, personal_forms: [{ ...form({ present: false, optional_prechecked: false }), line: 2 }] })["privacy/consent-checkbox"]!;
+    expect(noBox).toMatchObject({ message: "개인정보 입력 폼에 동의 체크박스가 없습니다.", findings: [{ location: { file: "a.tsx", line: 2 } }] });
+    const pre = { present: true, optional_prechecked: true, prechecked: [{ file: "a.tsx", line: 31 }] };
+    const r = status({ ...PERSONAL, personal_forms: [form(pre)] })["privacy/consent-checkbox"]!;
+    expect(r).toMatchObject({ message: "선택 동의가 미리 체크되어 있습니다.", findings: [{ location: { file: "a.tsx", line: 31 } }] });
+  });
+
+  it("secret-exposure 위치 옆에 변수 이름=마스킹 값, .env 노출 이유", () => {
+    const r = status({
+      env_files_exposed: [{ reason: "not_ignored", file: ".env", line: 1 }],
+      secrets_exposed: [
+        { rule: "openai-api-key", name: "VITE_OPENAI_API_KEY", masked: "sk-p****", via: "public_env", file: ".env", line: 1 },
+        { rule: "openai-api-key", masked: "sk-p****", via: "hardcoded", file: "src/a.js", line: 3 },
+      ],
+    })["security/secret-exposure"]!;
+    expect(r.findings.map((f) => f.detail)).toEqual(["(.gitignore에 없음)", "VITE_OPENAI_API_KEY=sk-p****", "sk-p****"]);
   });
 
   it("privacy/consent-checkbox: 통과 / 실패(선택 동의 기본 체크)", () => {

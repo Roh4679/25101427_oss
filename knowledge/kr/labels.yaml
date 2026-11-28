@@ -19,3 +19,7 @@ analytics_scripts.vendor:        # facts.md analytics_scripts
   mixpanel: Mixpanel
   kakao_pixel: 카카오 픽셀
   naver_analytics: 네이버 애널리틱스
+
+env_files_exposed.reason:        # facts.md env_files_exposed
+  tracked: (git에 올라가 있음)
+  not_ignored: (.gitignore에 없음)

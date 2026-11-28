@@ -35,14 +35,14 @@ describe("forms", () => {
           { name: "b", kind: "birth", label: "생년월일", file: "pages/signup.tsx", line: 6 },
           { name: "nickname", kind: "other", file: "pages/signup.tsx", line: 7 },
         ],
-        consent: { present: true, optional_prechecked: true },
+        consent: { present: true, optional_prechecked: true, prechecked: [{ file: "pages/signup.tsx", line: 9 }] },
       },
     ]);
   });
 
   it("통과 케이스: 선택 동의가 기본 체크 아님 (checked={state})", () => {
     const ok = file("a.tsx", `<form><input type="email" name="email" /><label><input type="checkbox" checked={agreed} /> [선택] 마케팅 동의</label></form>`);
-    expect(run(formsDetector, [ok]).personal_forms).toMatchObject([{ consent: { present: true, optional_prechecked: false } }]);
+    expect(run(formsDetector, [ok]).personal_forms).toMatchObject([{ consent: { present: true, optional_prechecked: false, prechecked: [] } }]);
   });
 
   it("개인정보 필드가 없으면 폼이 아니다 (비밀번호·검색어만)", () => {

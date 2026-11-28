@@ -49,7 +49,7 @@ describe("secrets (T64~T71)", () => {
   });
   it("T68 클라이언트 변수의 비밀값 → public_env (마스킹)", () => {
     expect(detect([file(".env", `NEXT_PUBLIC_OPENAI_API_KEY=${KEY}`)], [], [".env"]).secrets_exposed).toEqual([
-      { rule: "openai-api-key", masked: "sk-p****", via: "public_env", file: ".env", line: 1 },
+      { rule: "openai-api-key", name: "NEXT_PUBLIC_OPENAI_API_KEY", masked: "sk-p****", via: "public_env", file: ".env", line: 1 },
     ]);
   });
   it("T69 VITE_ 이름의 비밀 변수 → public_env", () => {
@@ -57,7 +57,7 @@ describe("secrets (T64~T71)", () => {
   });
   it("T70 소스에 직접 쓴 키 → hardcoded, 원문은 Fact에 없다", () => {
     const out = detect([file("src/api.ts", `const k = "${KEY}";`)]);
-    expect(out.secrets_exposed).toEqual([{ rule: "openai-api-key", masked: "sk-p****", via: "hardcoded", file: "src/api.ts", line: 1 }]);
+    expect(out.secrets_exposed).toEqual([{ rule: "openai-api-key", name: "k", masked: "sk-p****", via: "hardcoded", file: "src/api.ts", line: 1 }]);
     expect(JSON.stringify(out)).not.toContain(KEY);
   });
   it("T71 공개용 키(anon, Firebase web apiKey)·서버 전용 변수 → 클라이언트 노출 아님", () => {
@@ -65,7 +65,7 @@ describe("secrets (T64~T71)", () => {
       file(".env", "NEXT_PUBLIC_SUPABASE_ANON_KEY=abc\nNEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyTEST\nSUPABASE_SERVICE_ROLE_KEY=abc"),
       file("src/firebase.ts", 'const cfg = { apiKey: "AIzaSyTESTONLY00000000000000000000000" };'),
     ], [], [".env"]);
-    expect(out.secrets_exposed).toEqual([{ rule: "env:SUPABASE_SERVICE_ROLE_KEY", masked: "abc****", via: "env_file", file: ".env", line: 3 }]);
+    expect(out.secrets_exposed).toEqual([{ rule: "env:SUPABASE_SERVICE_ROLE_KEY", name: "SUPABASE_SERVICE_ROLE_KEY", masked: "abc****", via: "env_file", file: ".env", line: 3 }]);
   });
   it("T90 공개용 이름 허용 목록: Firebase API_KEY·Supabase publishable은 비밀값이 아니다 (오탐 수정)", () => {
     const out = detect([file(".env", "NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyTEST\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_x\nNEXT_PUBLIC_MYAPP_FIREBASE_API_KEY=x")], [], [".env"]);
@@ -88,8 +88,8 @@ describe("secrets (T64~T71)", () => {
     const url = ["postgres://admin", "TESTONLY@db.example.com:5432/app"].join(":");
     const out = detect([file(".env", `NEXT_PUBLIC_CONN=${url}`), file("src/db.ts", `const c = "${url}";`)], [], [".env"]);
     expect(out.secrets_exposed).toEqual([
-      { rule: "credentials-in-url", masked: "post****", via: "public_env", file: ".env", line: 1 },
-      { rule: "credentials-in-url", masked: "post****", via: "hardcoded", file: "src/db.ts", line: 1 },
+      { rule: "credentials-in-url", name: "NEXT_PUBLIC_CONN", masked: "post****", via: "public_env", file: ".env", line: 1 },
+      { rule: "credentials-in-url", name: "c", masked: "post****", via: "hardcoded", file: "src/db.ts", line: 1 },
     ]);
   });
   it("T94 비밀번호 없는 주소(https://host/path, user@host)는 비밀값이 아니다", () => {

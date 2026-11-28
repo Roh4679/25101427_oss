@@ -36,8 +36,9 @@ function locations(findings: Finding[]): string {
     ...new Set(
       findings.flatMap((f) => {
         const l = f.location;
-        if (l?.file) return [l.line ? `${l.file}:${l.line}` : l.file];
-        return l?.url ? [l.url] : [];
+        const where = l?.file ? (l.line ? `${l.file}:${l.line}` : l.file) : l?.url;
+        if (!where) return f.detail ? [f.detail] : [];
+        return [f.detail ? `${where} ${f.detail}` : where];
       }),
     ),
   ];
