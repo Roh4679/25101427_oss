@@ -256,5 +256,5 @@
     source: null
     verified_at: null
     references:
-      - candidate: 후보 없음 (최소 수집 원칙 조항 확인 필요)
-        basis: 2차 자료 미제공 (2026-11-29)
+      - candidate: 법 제16조 제1항 (개인정보의 수집 제한, 최소 수집)
+        basis: 2차 자료 (사용자 제공, 2026-11-29)

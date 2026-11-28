@@ -225,6 +225,11 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       const r = status({ ...PERSONAL, personal_forms: [{ ...form(), fields }] })["privacy/minimal-collection"]!;
       expect(r).toMatchObject({ status: "needs_review", findings: [{ detail: "이메일, 주소, 전화번호" }] });
       expect(status(PERSONAL)["privacy/minimal-collection"]!.status).toBe("pass");
+      // 결제 SDK가 있으면 배송 안내 문장을 덧붙인다 (판정은 같다, 사용자 결정 2026-11-29)
+      const withPay = status({ ...PERSONAL, ...PAY, personal_forms: [{ ...form(), fields }] })["privacy/minimal-collection"]!;
+      expect(withPay.status).toBe("needs_review");
+      expect(withPay.message).toContain("배송이 필요한 상품이면 전화번호·주소는 필요한 항목입니다. 디지털 상품만 판다면 빼세요.");
+      expect(r.message).not.toContain("배송");
     });
     it("ux/button-labels: '클릭'·빈 버튼 → 확인 필요 / 명확한 문구 → 통과", () => {
       const r = status({ buttons: [{ label: "클릭", file: "a.html", line: 3 }, { label: "", file: "a.html", line: 4 }] })["ux/button-labels"]!;

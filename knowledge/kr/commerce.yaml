@@ -32,6 +32,8 @@
     references:
       - candidate: 법 제10조 제1항 (사이버몰 운영자의 표시)
         basis: 사용자 제공 (2026-11-28, commerce/terms-display와 같은 조항으로 언급)
+      - candidate: 법 제13조 제1항 (통신판매업 신고번호 등 신원 정보)
+        basis: 2차 자료 (사용자 제공, 2026-11-29)
 
 - id: commerce/refund-policy
   category: commerce
@@ -57,8 +59,8 @@
     source: null
     verified_at: null
     references:
-      - candidate: 후보 없음 (청약철회 고지 조항 확인 필요)
-        basis: 2차 자료 미제공 (2026-11-29)
+      - candidate: 법 제13조 제2항 (청약철회 기한·행사 방법 등 고지), 제17조 (청약철회 등)
+        basis: 2차 자료 (사용자 제공, 2026-11-29)
 
 - id: commerce/terms-display
   category: commerce

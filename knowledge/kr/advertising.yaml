@@ -36,8 +36,8 @@
     source: null
     verified_at: null
     references:
-      - candidate: 후보 없음 (부당한 표시·광고 금지 조항 확인 필요)
-        basis: 2차 자료 미제공 (2026-11-29)
+      - candidate: 법 제3조 제1항 제1호 (거짓·과장의 표시·광고), 제5조 제1항 (표시·광고 내용의 실증)
+        basis: 2차 자료 (사용자 제공, 2026-11-29)
 
 - id: advertising/fake-reviews
   category: advertising
@@ -57,5 +57,8 @@
     source: null
     verified_at: null
     references:
-      - candidate: 후보 없음 (기만적인 표시·광고 금지 조항 확인 필요)
-        basis: 2차 자료 미제공 (2026-11-29)
+      - candidate: 법 제3조 제1항 (부당한 표시·광고 행위의 금지)
+        basis: 2차 자료 (사용자 제공, 2026-11-29)
+  technical_reference:
+    - name: 공정거래위원회「추천·보증 등에 관한 표시·광고 심사지침」(2026 개정)
+      item: TODO-확인필요
