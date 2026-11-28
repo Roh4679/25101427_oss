@@ -328,3 +328,18 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T124 | OSV 요청 본문 | 이름·버전·생태계만. 프로젝트 이름, 사내 레지스트리·`file:`·workspace 패키지, 경로 없음 |
 | T125 | 골든 테스트 (기존 fixture 4개) | 건너뛴 의무 0개 → 판정·차단·점수까지 정답지와 같음 |
 
+
+**실제 프로젝트에서 발견 (SleepCoach, trip_help_web, 2026-11-29)** — 모두 재현 테스트를 먼저 썼다
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T126 | tsx(`npm run dev`)로 `--live` | `page.evaluate`가 동작 (브라우저 코드는 문자열, `__name` 없음). tsx 하위 프로세스 통합 테스트 |
+| T127 | `--live` 중 axe 검사가 예외 | 색 대비·axe 요약만 확인 필요 + 경고, 키보드·쿠키·정적 결과는 그대로, 종료 코드는 판정대로 |
+| T128 | 대비 실패 | 위치 옆에 `선택자 '글자' 2.8:1 (기준 4.5:1)` |
+| T129 | SPA가 load 뒤에 그린 링크 | 따라간다. 리포트에 방문한 페이지 수 |
+| T130 | Vite + React, vite는 devDependencies (trip_help_web) | `framework: vite`, 단일 페이지 `/` |
+| T131 | Vite 멀티 페이지 (`rollupOptions.input`, `sub/index.html`) | 각 html이 페이지 |
+| T132 | Expo·React Native (SleepCoach) | 맨 위 "지원 범위 밖" 경고, `reference`(참고용), 종료 코드 3, 웹 기준 해결 방법 숨김 |
+| T133 | 폼은 없고 소셜 로그인만 (fixture `oauth-login-app`) / RN `TextInput` 로그인 (fixture `expo-app`) | 개인정보 의무가 N/A가 아니라 확인 필요 (처리방침도 차단하지 않음) |
+| T134 | 간접·개발용 의존성 취약점 (minimatch) | 위치 옆에 "간접 의존성, 상위 패키지 eslint, 개발용(…)", 해결에 상위 패키지 업데이트·`npm audit fix` |
+| T135 | 너비를 꽉 채운 줄 (Windows 콘솔) | 모든 줄이 너비보다 짧아 다음 줄과 이어 붙지 않는다 |
