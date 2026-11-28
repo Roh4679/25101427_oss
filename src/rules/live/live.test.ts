@@ -48,6 +48,29 @@ describe("liveFacts (순수 함수)", () => {
   });
 });
 
+it("브라우저 순서: Chrome → Edge → Playwright Chromium, --browser면 그것만", async () => {
+  const tried: string[] = [];
+  const fake = (ok: string | undefined) =>
+    ({
+      playwright: {
+        chromium: {
+          launch: async (o: { channel?: string }) => {
+            const name = o.channel ?? "chromium";
+            tried.push(name);
+            if (name !== ok) throw new Error("없음");
+            return { name } as unknown as Browser;
+          },
+        },
+      },
+      AxeBuilder: undefined,
+    }) as unknown as LiveTools;
+  await launchBrowser(fake("chromium"));
+  expect(tried).toEqual(["chrome", "msedge", "chromium"]);
+  tried.length = 0;
+  await expect(launchBrowser(fake(undefined), "msedge")).rejects.toThrow(/Edge을\(를\) 실행하지 못했습니다/);
+  expect(tried).toEqual(["msedge"]);
+});
+
 it("T107 playwright가 없으면 설치 안내 (종료 코드 2용 UserError)", async () => {
   await expect(loadLiveTools(() => Promise.reject(new Error("Cannot find module")))).rejects.toThrow(new UserError(INSTALL_HINT));
 });

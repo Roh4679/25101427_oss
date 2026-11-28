@@ -187,6 +187,6 @@ git 추적 규칙
 - `--live <url>`과 **같은 origin**의 페이지만 연다. 시작 주소에서 `<a href>`를 따라 너비 우선으로 최대 20페이지. `pages`에 설정으로 지정한 같은 origin 주소도 연다. 다른 origin은 열지 않는다.
 - GET으로 열기만 한다. 폼 제출, 로그인 시도, 반복 요청은 하지 않는다 (CLAUDE.md 도구 자체의 보안).
 - 연 페이지는 `pages`에 `source: "live"`로 더하고(같은 주소의 정적 라우트가 있으면 합친다), 본문은 `all_text`에 `source: "live"`로 **더한다**.
-- 브라우저: Playwright Chromium → 설치된 Chrome → Edge 순서로 실행해 본다. 모두 안 되면 설치 안내와 함께 종료 코드 2.
+- 브라우저: 설치된 Chrome → Edge → Playwright Chromium 순서 (`--browser`로 고정 가능, cli.md 6장). 모두 안 되면 설치 안내와 함께 종료 코드 2.
 
 `--live`에서는 `pages`에 `source: "live"` 항목이 추가되고, 각 항목에 렌더링된 본문 `text`가 들어간다.
