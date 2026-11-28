@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Detector, SourceFile } from "../../types.js";
-import { formsDetector } from "./forms.js";
+import { join } from "node:path";
+import { loadServices } from "../../knowledge/services.js";
+import { formsDetector as makeForms } from "./forms.js";
+
+const formsDetector = makeForms(loadServices(join(import.meta.dirname, "../../../knowledge/kr/services.yaml")).auth_calls);
 import { imagesDetector } from "./images.js";
 import { scriptsDetector } from "./scripts.js";
 
@@ -54,6 +58,21 @@ describe("forms", () => {
     expect((run(formsDetector, [file("a.tsx", `<div><input type="tel" name="phone" /></div>`)]).personal_forms as unknown[]).length).toBe(1);
     expect(run(formsDetector, [file("a.ts", "await supabase.auth.signUp({ email, password });")]).collects_personal_info).toBe(true);
     expect(run(formsDetector, [file("a.ts", "// supabase.auth.signUp(...)")]).collects_personal_info).toBe(false);
+  });
+
+  it("강한 인증 신호: 로그인·가입 함수 호출(services.yaml auth_calls)만으로 개인정보 수집 확정", () => {
+    const yes = [
+      'await supabase.auth.signInWithOAuth({ provider: "google" });',
+      "await supabase.auth.signInWithPassword({ email, password });",
+      "await supabase\n  .auth\n  .signUp({ email, password });",
+      "signInWithEmailAndPassword(auth, email, pw);",
+      "auth().signInWithEmailAndPassword(email, pw);",
+    ];
+    for (const code of yes) expect(run(formsDetector, [file("a.ts", code)]).collects_personal_info, code).toBe(true);
+    // 약한 신호·무관한 코드: 내가 만든 signUp 함수, 라이브러리 import만, 테스트 파일
+    const no = ["function signUp() {}\nsignUp();", 'import NextAuth from "next-auth";', "export const LoginScreen = () => null;"];
+    for (const code of no) expect(run(formsDetector, [file("a.ts", code)]).collects_personal_info, code).toBe(false);
+    expect(run(formsDetector, [file("src/a.test.ts", "supabase.auth.signUp({})")]).collects_personal_info).toBe(false);
   });
 });
 

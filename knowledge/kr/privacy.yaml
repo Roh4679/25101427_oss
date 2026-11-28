@@ -155,6 +155,10 @@
       when: collects_personal_info
       locate: consent.prechecked   # defaultChecked·checked가 있는 체크박스 줄
       message: 선택 동의가 미리 체크되어 있습니다.
+    # 로그인·가입 호출로 개인정보를 받지만 입력 폼이 없음 (소셜 로그인 등) → 동의 절차를 확인할 수 없다
+    - review_if:
+        when: { all: [collects_personal_info, { not: personal_forms }] }
+        message: 로그인·가입으로 개인정보를 받지만 입력 폼을 찾지 못해 동의 절차를 확인하지 못했습니다 (소셜 로그인 등). 가입 화면에서 수집 항목·목적을 알리고 동의를 받는지 확인하세요.
     # 폼은 못 찾았지만 로그인·가입 기능(인증 라이브러리·호출·화면)이 있음 → 확인 필요 (N/A로 조용히 넘기지 않는다)
     - review_if:
         when: { all: [auth_signals, { not: collects_personal_info }] }

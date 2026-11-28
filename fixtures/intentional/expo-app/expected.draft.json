@@ -15,7 +15,7 @@
     "commerce/business-info": "na",
     "commerce/refund-policy": "na",
     "commerce/terms-display": "na",
-    "privacy/policy-page": "needs_review",
+    "privacy/policy-page": "fail",
     "privacy/policy-contents": "na",
     "privacy/overseas-transfer": "na",
     "privacy/analytics-disclosure": "na",
@@ -23,7 +23,7 @@
     "privacy/consent-checkbox": "needs_review",
     "privacy/cookie-consent": "na",
     "privacy/cookie-before-consent": "na",
-    "privacy/minimal-collection": "needs_review",
+    "privacy/minimal-collection": "pass",
     "security/secret-exposure": "pass",
     "security/db-access": "na",
     "security/dangerous-patterns": "pass",
@@ -34,5 +34,5 @@
   },
   "verdict": "reference",
   "blockers": [],
-  "score": 64
+  "score": 59
 }

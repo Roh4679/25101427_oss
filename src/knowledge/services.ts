@@ -31,8 +31,10 @@ const fileSchema = z
     payments: z.array(serviceSchema),
     // 지원 범위 밖 유형: kind는 리포트에 보이는 분류 (예: 모바일 앱)
     unsupported: z.array(unsupportedSchema),
-    // 인증 라이브러리 (auth_signals)
+    // 인증 라이브러리 (auth_signals, 약한 신호: 확인 필요)
     auth: z.array(serviceSchema),
+    // 로그인·가입 함수 호출 (강한 신호: collects_personal_info 확정)
+    auth_calls: z.array(z.string().regex(/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/, "함수 이름 또는 점 경로")),
     // 환경 변수 이름 (클라이언트 접두사 NEXT_PUBLIC_·VITE_ 등을 뗀 뒤 비교)
     env_names: z
       .object({

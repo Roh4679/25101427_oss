@@ -67,6 +67,22 @@ auth:
   - name: Lucia
     packages: ["lucia"]
 
+# 로그인·가입 함수 호출 (강한 인증 신호 → collects_personal_info 확정, 사용자 결정 2026-11-29)
+# 이메일 로그인은 이메일·비밀번호를, OAuth 로그인도 최소 이메일·식별자를 받아 저장한다.
+# 점(.)이 있으면 그 경로로 끝나는 메서드 호출만 (예: supabase.auth.signUp), 없으면 그 이름의 함수 호출
+auth_calls:
+  - auth.signUp                      # Supabase
+  - auth.signInWithPassword
+  - auth.signInWithOAuth
+  - auth.signInWithOtp
+  - auth.signInWithIdToken
+  - signInWithEmailAndPassword       # Firebase
+  - createUserWithEmailAndPassword
+  - signInWithPopup
+  - signInWithRedirect
+  - signInWithCredential
+  - signInWithPhoneNumber
+
 # 환경 변수 이름. 클라이언트 접두사(NEXT_PUBLIC_, VITE_ 등)를 뗀 이름이 같거나 "_이름"으로 끝나면 일치한다.
 env_names:
   # 공개용으로 설계된 키: 클라이언트에 노출돼도 되므로 비밀값으로 보지 않는다

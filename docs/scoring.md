@@ -343,3 +343,7 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T133 | 폼은 없고 소셜 로그인만 (fixture `oauth-login-app`) / RN `TextInput` 로그인 (fixture `expo-app`) | 개인정보 의무가 N/A가 아니라 확인 필요 (처리방침도 차단하지 않음) |
 | T134 | 간접·개발용 의존성 취약점 (minimatch) | 위치 옆에 "간접 의존성, 상위 패키지 eslint, 개발용(…)", 해결에 상위 패키지 업데이트·`npm audit fix` |
 | T135 | 너비를 꽉 채운 줄 (Windows 콘솔) | 모든 줄이 너비보다 짧아 다음 줄과 이어 붙지 않는다 |
+| T136 | 로그인·가입 함수 호출(`auth.signInWithOAuth` 등, `services.yaml` `auth_calls`)만 있고 폼 없음 (fixture `oauth-login-app`) | 강한 신호 → `collects_personal_info` 확정, 처리방침 흔적 없음 → 차단. 동의 체크박스는 입력 폼이 없어 확인 필요 |
+| T137 | 인증 라이브러리 설치나 `Login`·`SignUp` 이름만 있음 | 약한 신호 → 처리방침·동의·최소 수집 확인 필요, 차단 없음 |
+| T138 | 직접 만든 `signUp()` 함수, 주석·테스트 파일 속 호출 | 신호 아님 |
+| T139 | 지원 범위 밖 유형 | 터미널은 "참고 점수 N / 100 (신뢰 낮음)", JSON `score.total`은 그대로 |

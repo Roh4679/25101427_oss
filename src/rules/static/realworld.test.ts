@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadServices } from "../../knowledge/services.js";
@@ -18,7 +20,7 @@ const fixture = (name: string) => prepareFixture(join(import.meta.dirname, "../.
 
 describe("인증 신호 (auth_signals)", () => {
   it("라이브러리·호출·화면 이름·화면 파일", () => {
-    const out = run(authDetector(SERVICES.auth), [
+    const out = run(authDetector(SERVICES.auth, SERVICES.auth_calls), [
       file("package.json", '{\n  "dependencies": {\n    "next-auth": "4"\n  }\n}'),
       file("screens/LoginScreen.tsx", "export default function LoginScreen() { return auth().signInWithEmailAndPassword(e, p); }"),
       file("app/signup/page.tsx", "export default function Page() { return null; }"),
@@ -31,7 +33,7 @@ describe("인증 신호 (auth_signals)", () => {
     ]);
   });
   it("통과 케이스: 인증과 무관한 코드·주석·테스트 파일은 신호가 아니다", () => {
-    const out = run(authDetector(SERVICES.auth), [
+    const out = run(authDetector(SERVICES.auth, SERVICES.auth_calls), [
       file("src/a.ts", "// supabase.auth.signInWithOAuth()\nexport const x = 1;"),
       file("src/Login.test.tsx", "function LoginScreen() {}"),
     ]);
@@ -39,14 +41,28 @@ describe("인증 신호 (auth_signals)", () => {
   });
 });
 
-describe("재현(SleepCoach): 폼이 없어도 로그인 기능이 있으면 개인정보 의무가 N/A가 아니라 확인 필요", () => {
-  it("oauth-login-app: 처리방침·동의·최소 수집이 확인 필요, 처리방침은 차단하지 않음", () => {
+describe("인증 신호 강도 (사용자 결정 2026-11-29)", () => {
+  it("강한 신호(로그인 호출) — oauth-login-app: 개인정보 수집 확정, 처리방침 흔적 없음 → 차단", () => {
     const { report } = scan(fixture("oauth-login-app"), {}, { network: false, region: "kr" });
     const by = (id: string) => report.results.find((r) => r.id === id)!;
-    for (const id of ["privacy/policy-page", "privacy/consent-checkbox", "privacy/minimal-collection"]) {
-      expect(by(id), id).toMatchObject({ status: "needs_review" });
-      expect(by(id).message).toContain("로그인·회원가입 기능은 있지만 개인정보 입력란을 찾지 못했습니다");
-    }
+    expect(by("privacy/policy-page")).toMatchObject({ status: "fail" });
+    expect(report.score).toMatchObject({ verdict: "blocked", blockers: ["privacy/policy-page"] });
+    // 입력 폼이 없어 동의 절차는 확인할 수 없다 → 확인 필요 (차단 아님)
+    expect(by("privacy/consent-checkbox")).toMatchObject({ status: "needs_review", mitigated: true });
+    expect(by("privacy/consent-checkbox").message).toContain("입력 폼을 찾지 못해 동의 절차를 확인하지 못했습니다");
+    // 해외 서비스(Supabase) 고지 안내가 처리방침 항목으로 붙는다
+    expect(by("privacy/policy-page").findings[0]!.policyTodo?.map((t) => t.item)).toContain("해외 서버로 이전될 수 있음: Supabase");
+  });
+
+  it("약한 신호(라이브러리·화면 이름만) — 확인 필요, 차단 아님", () => {
+    const root = mkdtempSync(join(tmpdir(), "vs-weak-"));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ dependencies: { next: "14", "next-auth": "4" } }));
+    mkdirSync(join(root, "app/login"), { recursive: true });
+    writeFileSync(join(root, "app/login/page.tsx"), "export default function LoginPage() { return <main>로그인</main>; }");
+    const { report } = scan(root, {}, { network: false, region: "kr" });
+    const policy = report.results.find((r) => r.id === "privacy/policy-page")!;
+    expect(policy).toMatchObject({ status: "needs_review" });
+    expect(policy.message).toContain("로그인·회원가입 기능은 있지만 개인정보 입력란을 찾지 못했습니다");
     expect(report.score.blockers).toEqual([]);
   });
 });
@@ -74,10 +90,13 @@ describe("재현(SleepCoach): 지원 범위 밖 유형", () => {
     const out = renderTerminal(report);
     expect(out.split("\n")[2]).toContain("⚠️ 지원 범위 밖: 모바일 앱 (React Native, Expo)");
     expect(out).toContain("ℹ️ 참고용 (판정 없음)");
+    expect(out).toContain(`참고 점수   ${report.score.total} / 100 (신뢰 낮음)`);
+    expect(out).not.toContain("종합 점수");
     expect(out).not.toContain("해결:");
     expect(out).not.toContain('alt=""');
-    // 로그인 화면이 TextInput이라 폼은 못 찾지만 개인정보 의무는 확인 필요
-    expect(report.results.find((r) => r.id === "privacy/policy-page")!.status).toBe("needs_review");
+    // 로그인 화면이 TextInput이라 폼은 못 찾지만 signInWithEmailAndPassword 호출(강한 신호)로 개인정보 수집 확정 → 처리방침 실패
+    // (참고용이라 차단 판정은 하지 않는다)
+    expect(report.results.find((r) => r.id === "privacy/policy-page")!.status).toBe("fail");
   });
 
   it("참고용이면 치명 실패가 있어도 차단 판정·상한을 적용하지 않는다", () => {

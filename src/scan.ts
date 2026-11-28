@@ -45,19 +45,21 @@ export interface Knowledge {
   payments: Service[];
   unsupported: (Service & { kind: string })[];
   auth: Service[];
+  authCalls: string[];
   envNames: EnvNames;
   trackingCookies: string[];
   labels: Labels;
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, payments, unsupported, auth, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, unsupported, auth, auth_calls, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
     payments,
     unsupported,
     auth,
+    authCalls: auth_calls,
     envNames: env_names,
     trackingCookies: tracking_cookies,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
@@ -101,7 +103,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   ];
 
   const detectors = [
-    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
+    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth, kb.authCalls), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector(kb.authCalls), scriptsDetector, imagesDetector,
     secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, patternsDetector,
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];

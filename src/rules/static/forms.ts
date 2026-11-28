@@ -1,6 +1,8 @@
 import { normalize } from "../../knowledge/normalize.js";
 import { attr, findBlocks, findTags, isCodeFile, isHtmlFile, lex, lineIndex, visibleText } from "../../scanner/source.js";
+import { isAllTextExcluded } from "../../scanner/text.js";
 import type { Detector, Loc, SourceFile } from "../../types.js";
+import { authCallPattern } from "./auth.js";
 
 // 개인정보 입력 폼 (facts.md 3장). 사실만 모은다: 필드 종류, 동의 체크박스 유무, 선택 동의 기본 체크.
 
@@ -112,17 +114,19 @@ function formsIn(f: SourceFile): PersonalForm[] {
   });
 }
 
-const SIGNUP_API = /\.auth\.signUp\s*\(|createUserWithEmailAndPassword\s*\(/;
-
-export const formsDetector: Detector = {
+// collects_personal_info: 개인정보 폼이 있거나, 로그인·가입 함수 호출(services.yaml auth_calls)이 있음
+export function formsDetector(authCalls: string[]): Detector {
+  return {
   id: "forms",
   detect(ctx) {
     const files = ctx.files.filter((f) => f.content !== undefined && (isCodeFile(f.path) || isHtmlFile(f.path)));
     const personal_forms = files.flatMap(formsIn);
-    const signupApi = files.some((f) => isCodeFile(f.path) && SIGNUP_API.test(lex(f.content!).code));
+    const callRe = authCallPattern(authCalls);
+    const signupApi = files.some((f) => isCodeFile(f.path) && !isAllTextExcluded(f.path) && new RegExp(callRe.source).test(lex(f.content!).code));
     return [
       { key: "personal_forms", value: personal_forms },
       { key: "collects_personal_info", value: personal_forms.length > 0 || signupApi },
     ];
   },
 };
+}

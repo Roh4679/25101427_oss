@@ -17,6 +17,7 @@ services:
 payments: []
 unsupported: []
 auth: []
+auth_calls: []
 env_names: { public: [], restricted: [] }
 tracking_cookies: []
 `).services;

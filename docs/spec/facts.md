@@ -82,8 +82,8 @@ interface PageRoute {
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
 | `personal_forms` | `PersonalForm[]` | `forms` | 개인정보 필드가 하나 이상 있는 폼 | 4 |
-| `auth_signals` | `{ kind: "library" \| "call" \| "screen"; name: string } & Loc[]` | `auth` | 로그인·가입 신호: 인증 라이브러리(`services.yaml` `auth`: NextAuth, Clerk, Supabase Auth 도우미, Firebase Auth(RN) 등), 로그인·가입 호출(`supabase.auth.signInWith*`, `signInWithEmailAndPassword` 등), `Login`·`SignUp` 이름의 화면 컴포넌트·파일. 폼을 못 찾아도 개인정보 의무를 확인 필요로 보기 위한 신호 | 7 |
-| `collects_personal_info` | `boolean` | `forms` | `personal_forms`가 비어 있지 않거나, 회원가입 API 호출(`supabase.auth.signUp`, `createUserWithEmailAndPassword`)이 있음 | 4 |
+| `auth_signals` | `{ kind: "library" \| "call" \| "screen"; name: string } & Loc[]` | `auth` | 로그인·가입 신호: 인증 라이브러리(`services.yaml` `auth`: NextAuth, Clerk, Supabase Auth 도우미, Firebase Auth(RN) 등), 로그인·가입 호출(`services.yaml` `auth_calls`), `Login`·`SignUp` 이름의 화면 컴포넌트·파일. **강도**: `call`은 강한 신호(`collects_personal_info` 확정 → 처리방침 흔적이 없으면 차단), `library`·`screen`은 약한 신호(폼이 없으면 개인정보 의무를 확인 필요로) | 7 |
+| `collects_personal_info` | `boolean` | `forms` | `personal_forms`가 비어 있지 않거나, 로그인·가입 함수 호출(`services.yaml` `auth_calls`: `auth.signUp`, `auth.signInWithOAuth`, `signInWithEmailAndPassword` 등)이 있음. 이메일 로그인은 이메일·비밀번호를, OAuth 로그인도 최소 이메일·식별자를 받아 저장하므로 호출만으로 확정한다 | 4 |
 | `analytics_scripts` | `{ vendor: string } & Loc[]` | `scripts` | `ga4`, `gtm`, `meta_pixel`, `mixpanel`, `kakao_pixel`, `naver_analytics` 등 | 4 |
 | `external_embeds` | `{ domain: string; tag: "iframe" \| "script" } & Loc[]` | `scripts` | 외부 도메인 iframe·script. 분석 툴로 이미 분류된 것은 제외 | 4 |
 

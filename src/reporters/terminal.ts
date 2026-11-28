@@ -92,9 +92,12 @@ export function renderTerminal(report: Report, width?: number): string {
           "",
         ]
       : []),
-    `  종합 점수   ${score.total} / 100   ${VERDICT_LABEL[score.verdict]}${blockedNote}`,
+    // 지원 범위 밖이면 점수는 웹 기준이라 신뢰가 낮다: "참고 점수(신뢰 낮음)"로 표시 (JSON score.total은 그대로)
+    unsupported.length > 0
+      ? `  참고 점수   ${score.total} / 100 (신뢰 낮음)   ${VERDICT_LABEL[score.verdict]}`
+      : `  종합 점수   ${score.total} / 100   ${VERDICT_LABEL[score.verdict]}${blockedNote}`,
     "",
-    "  영역별",
+    unsupported.length > 0 ? "  영역별 (참고)" : "  영역별",
   ];
   for (const [cat, value] of Object.entries(score.categories) as [Category, number | null][]) {
     lines.push(`  ${CATEGORY_LABEL[cat]}: ${value === null ? "해당 없음" : `${value}점`}`);

@@ -9,15 +9,19 @@ import type { Detector, Loc } from "../../types.js";
 
 type Signal = { kind: "library" | "call" | "screen"; name: string } & Loc;
 
-// 로그인·가입 호출 (Supabase, Firebase, NextAuth 등)
-const AUTH_CALL =
-  /\.auth\.(?:signInWith\w+|signUp|signIn)\s*\(|\b(?:signInWithEmailAndPassword|createUserWithEmailAndPassword|signInWithPopup|signInWithRedirect|signInWithCredential|signInWithPhoneNumber)\s*\(/g;
+// 로그인·가입 함수 호출 (services.yaml auth_calls). 점 경로는 그 경로로 끝나는 메서드 호출, 아니면 그 이름의 함수 호출
+export function authCallPattern(calls: string[]): RegExp {
+  const alt = calls.map((c) => (c.includes(".") ? `\\.${c.replace(/\./g, "\\s*\\.\\s*")}` : `\\b${c}`)).join("|");
+  return new RegExp(`(?:${alt || "(?!)"})\\s*\\(`, "g");
+}
 // 로그인·가입 화면 컴포넌트 이름
 const SCREEN_NAME = /\b(?:function|const|class)\s+((?:Login|LogIn|SignIn|Signin|SignUp|Signup|Register|Auth)[A-Z]?\w*)/g;
 // 로그인·가입 화면 파일·폴더 (login.tsx, LoginScreen.tsx, app/login/page.tsx, screens/sign-up.js)
 const SCREEN_PATH = /(?:^|\/)(login|log-in|signin|sign-in|signup|sign-up|register|auth)(?:screen|page)?(?:\/page)?\.(?:jsx?|tsx?)$/i;
 
-export function authDetector(table: Service[]): Detector {
+// kind: library·screen = 약한 신호 (확인 필요), call = 강한 신호 (collects_personal_info 확정)
+export function authDetector(table: Service[], calls: string[]): Detector {
+  const AUTH_CALL = authCallPattern(calls);
   return {
     id: "auth",
     detect(ctx) {
@@ -26,7 +30,7 @@ export function authDetector(table: Service[]): Detector {
         if (f.content === undefined || !isCodeFile(f.path) || isAllTextExcluded(f.path)) continue;
         const { code } = lex(f.content);
         const line = lineIndex(f.content);
-        for (const m of code.matchAll(AUTH_CALL)) signals.push({ kind: "call", name: m[0].replace(/\s*\($/, ""), file: f.path, line: line(m.index) });
+        for (const m of code.matchAll(AUTH_CALL)) signals.push({ kind: "call", name: m[0].replace(/^\.|\s*\($/g, "").replace(/\s+/g, ""), file: f.path, line: line(m.index) });
         for (const m of code.matchAll(SCREEN_NAME)) signals.push({ kind: "screen", name: m[1]!, file: f.path, line: line(m.index) });
         const p = f.path.match(SCREEN_PATH);
         if (p && !signals.some((s) => s.kind === "screen" && s.file === f.path)) signals.push({ kind: "screen", name: p[1]!, file: f.path, line: 1 });
