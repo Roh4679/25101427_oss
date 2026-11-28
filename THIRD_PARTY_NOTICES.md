@@ -31,6 +31,9 @@ vibe-signoff(MIT)가 가져다 쓰거나 참고한 외부 오픈소스·표준�
 | vitest 5.1.2 | MIT | 의존성 (dev) | 단위·골든 테스트 | 2026-11-27 |
 | playwright 1.65.1 | Apache-2.0 | optional peer dependency (테스트용 dev) | `--live` 렌더링 검사, `--live`일 때만 동적 import | 2026-11-28 |
 | @axe-core/playwright 4.14.1 (axe-core 4.14.1 포함) | MPL-2.0 | optional peer dependency (테스트용 dev), 수정 없이 사용 | 색 대비·접근성 요약 | 2026-11-28 |
+| react-router 라우트 정의 형식 | MIT (문서) | 참고 | `src/scanner/routes/code-routes.ts` 직접 작성 | 2026-11-29 |
+| OSV API (`/v1/querybatch`) | OSV 데이터 이용 조건 | 외부 서비스 호출 (`--no-network`로 끔) | `src/adapters/osv.ts`. 패키지 이름·버전만 보냄 | 2026-11-29 |
+| 결제 SDK 패키지·스크립트 주소 | 각 서비스 공개 안내 | 참고 | `knowledge/kr/services.yaml` `payments` | 2026-11-29 |
 | 추적 쿠키 이름 | 각 서비스 공개 안내 | 참고 | `knowledge/kr/services.yaml` `tracking_cookies` | 2026-11-28 |
 
 버전 선택: 최소 Node는 22.12다 (`engines`, Node 20은 2026-04-30 EOL). `@types/node`는 최소 지원 버전에 맞춰 22.x를 쓴다. typescript-eslint 8.74가 TypeScript 6.1 미만만 지원해 typescript는 6.0을 쓴다.
@@ -46,5 +49,4 @@ fixture의 `package.json`에 적힌 `next`, `react`, `@supabase/supabase-js`, `o
 | @babel/parser | MIT | 의존성 | 정규식 오탐이 확인된 규칙만 | 필요 시 |
 | pgsql-ast-parser | MIT | 의존성 | Supabase RLS 탐지 (5단계는 정규식으로 충분해 쓰지 않음) | 필요 시 |
 | gitleaks | MIT | 외부 실행 + 패턴 참고 | `src/adapters/gitleaks`. 패턴을 이식하면 이 표를 "복사"로 바꾸고 출처·라이선스 전문을 남긴다 | 5 |
-| OSV API | 데이터 이용 조건 별도 | API 호출 (`--no-network`로 끔) | `security/dependencies` | 7 |
 | Semgrep | 엔진·규칙 라이선스 별도 | 외부 실행만 | `src/adapters/semgrep`. **규칙 파일은 복사하지 않음** | 선택 |

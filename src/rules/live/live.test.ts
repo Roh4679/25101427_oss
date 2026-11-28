@@ -135,13 +135,13 @@ describe.skipIf(!browser)("렌더링 크롤 (실제 브라우저)", () => {
 
   describe("scan --live (실제 지식 베이스)", () => {
     const status = (r: Result[], id: string) => r.find((x) => x.id === id)!;
-    const run = (pages: Record<string, string>) => scan(SITE_DIR, { pages }, { network: false, region: "kr" }, undefined, live).report;
+    const run = (pages: Record<string, string>) => scan(SITE_DIR, { pages }, { network: false, region: "kr" }, undefined, { live }).report;
 
     it("렌더링 의무 4개가 평가된다 (정적이면 N/A, T101)", () => {
       const r = run({}).results;
       // --region kr: 사전 동의 근거 미확인 → 확인 필요 / global: 실패 (사용자 결정 2026-11-29)
       expect(status(r, "privacy/cookie-before-consent")).toMatchObject({ status: "needs_review", grade: "high" });
-      const global = scan(SITE_DIR, {}, { network: false, region: "global" }, undefined, live).report.results;
+      const global = scan(SITE_DIR, {}, { network: false, region: "global" }, undefined, { live }).report.results;
       expect(status(global, "privacy/cookie-before-consent")).toMatchObject({ status: "fail", findings: [{ detail: "_ga" }] });
       expect(status(r, "accessibility/color-contrast").status).toBe("fail");
       expect(status(r, "accessibility/keyboard-form").status).toBe("partial");
@@ -167,7 +167,7 @@ describe.skipIf(!browser)("렌더링 크롤 (실제 브라우저)", () => {
       expect(r).toMatchObject({ status: "pass", configPage: { verified: true, httpStatus: 200 } });
     });
     it("T108 렌더링에만 있는 문구도 all_text에 들어간다", () => {
-      const { facts } = scan(SITE_DIR, {}, { network: false, region: "kr" }, undefined, live);
+      const { facts } = scan(SITE_DIR, {}, { network: false, region: "kr" }, undefined, { live });
       const texts = (facts.find((f) => f.key === "all_text")!.value as { text: string; source: string }[]).filter((t) => t.source === "live");
       expect(texts.some((t) => t.text.includes("청약철회"))).toBe(true);
     });

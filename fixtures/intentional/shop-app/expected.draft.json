@@ -1,0 +1,40 @@
+{
+  "fixture": "shop-app",
+  "options": {
+    "mode": "static",
+    "network": false,
+    "region": "kr"
+  },
+  "results": {
+    "security/secret-exposure": "pass",
+    "security/db-access": "na",
+    "security/rls-open-write": "na",
+    "security/dangerous-patterns": "pass",
+    "security/dependencies": "na",
+    "privacy/policy-page": "pass",
+    "privacy/policy-contents": "pass",
+    "privacy/overseas-transfer": "na",
+    "privacy/analytics-disclosure": "na",
+    "privacy/embed-disclosure": "na",
+    "privacy/consent-checkbox": "pass",
+    "privacy/minimal-collection": "needs_review",
+    "privacy/cookie-consent": "na",
+    "privacy/cookie-before-consent": "na",
+    "commerce/business-info": "needs_review",
+    "commerce/refund-policy": "needs_review",
+    "commerce/terms-display": "fail",
+    "ux/terms-page": "na",
+    "advertising/unsupported-claims": "needs_review",
+    "advertising/fake-reviews": "needs_review",
+    "accessibility/img-alt": "pass",
+    "accessibility/color-contrast": "na",
+    "accessibility/keyboard-form": "na",
+    "accessibility/axe-summary": "na",
+    "ux/button-labels": "pass"
+  },
+  "verdict": "blocked",
+  "blockers": [
+    "commerce/terms-display"
+  ],
+  "score": 59
+}

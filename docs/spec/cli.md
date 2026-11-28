@@ -16,7 +16,7 @@ vibe-signoff knowledge --stale <일> # verified_at이 N일보다 오래된 항�
 |---|---|---|
 | `--live <url>` | 없음 | 렌더링 검사. 이 URL과 같은 origin의 링크만 따라간다. 최대 20페이지. `playwright`·`@axe-core/playwright`가 필요하다 (선택 설치, 아래 6장) |
 | `--browser <chrome\|msedge\|chromium>` | 자동 | `--live`에 쓸 브라우저. 주지 않으면 설치된 Chrome → Edge → Playwright Chromium 순서로 찾는다 (6장). `--live` 없이 쓰면 종료 코드 2 |
-| `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. `--live`의 대상 URL 접속은 예외 |
+| `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. `--live`의 대상 URL 접속은 예외. OSV에는 `package-lock.json`의 공개 레지스트리 패키지 **이름·버전·생태계만** 보내고(사용자 코드·파일 경로·프로젝트 이름은 보내지 않는다), 리포트에 "OSV에 패키지 이름·버전 N개를 조회했습니다" 한 줄을 남긴다. lock 파일이 없거나 조회에 실패하면 경고만 하고 의존성 검사는 N/A |
 | `--ai` | 꺼짐 | LLM 의미 검사 (기획서 4.6). 켤 때 무엇을 보내는지 먼저 출력한다 |
 | `--region <kr\|global>` | `kr` | 지역 기준 (쿠키 동의 등) |
 | `--format <terminal\|json\|markdown\|html\|sarif>` | `terminal` | 리포트 형식 |

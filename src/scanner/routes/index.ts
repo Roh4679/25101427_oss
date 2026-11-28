@@ -3,6 +3,7 @@ import type { Detector, PageRoute } from "../../types.js";
 import { readPackageJson } from "../project.js";
 import { extractTexts } from "../text.js";
 import { visibleText } from "../source.js";
+import { codeRoutes } from "./code-routes.js";
 import { fileRoutes } from "./file-routes.js";
 import { readFooters } from "./footer.js";
 
@@ -33,7 +34,8 @@ export function routesDetector(config: Config = {}, live: PageRoute[] = [], live
       const byPath = new Map(ctx.files.map((f) => [f.path, f]));
 
       // 정적 라우트: 페이지 파일의 제목(<h1>·<title>)과 본문 텍스트를 채운다
-      const pages: PageRoute[] = fileRoutes(ctx.files, deps).map((r) => {
+      const routes = [...fileRoutes(ctx.files, deps), ...codeRoutes(ctx.files).filter((c) => !fileRoutes(ctx.files, deps).some((r) => samePath(r.path, c.path)))];
+      const pages: PageRoute[] = routes.map((r) => {
         const f = byPath.get(r.file!)!;
         const pieces = extractTexts(f);
         const h1 = f.content?.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>|<title\b[^>]*>([\s\S]*?)<\/title>/);

@@ -18,6 +18,7 @@
     "privacy/cookie-before-consent": "na",
     "commerce/business-info": "na",
     "commerce/refund-policy": "na",
+    "commerce/terms-display": "na",
     "ux/terms-page": "pass",
     "advertising/unsupported-claims": "pass",
     "advertising/fake-reviews": "na",

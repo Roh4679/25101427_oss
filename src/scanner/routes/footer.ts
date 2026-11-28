@@ -22,7 +22,7 @@ export function readFooters(files: SourceFile[]): { links: FooterLink[]; text: s
       for (const name of ["Link", "a"]) {
         for (const block of findBlocks(footer.inner, name)) {
           const open = findTags(footer.inner.slice(block.start), [name])[0];
-          const href = open ? attr(open.attrs, "href") : undefined;
+          const href = open ? (attr(open.attrs, "href") ?? attr(open.attrs, "to")) : undefined; // react-router <Link to>
           if (href === undefined || href.startsWith("{")) continue; // 동적 href는 해석하지 않는다
           links.push({ text: visibleText(block.inner), href, file: f.path, line: line(footer.innerStart + block.start) });
         }

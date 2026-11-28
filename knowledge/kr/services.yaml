@@ -21,6 +21,19 @@ services:
     packages: ["@vercel/*"]
     files: ["vercel.json"]
 
+# 결제 SDK (payment_sdks → 결제 의무의 적용 조건). 패키지 이름은 npm에서 확인 (2026-11-29).
+# hosts는 <script src>로 불러오는 SDK 주소
+payments:
+  - name: 토스페이먼츠
+    packages: ["@tosspayments/*"]
+    hosts: ["js.tosspayments.com"]
+  - name: 포트원
+    packages: ["@portone/*", "iamport"]
+    hosts: ["cdn.iamport.kr", "cdn.portone.io"]
+  - name: Stripe
+    packages: ["stripe", "@stripe/*"]
+    hosts: ["js.stripe.com"]
+
 # 환경 변수 이름. 클라이언트 접두사(NEXT_PUBLIC_, VITE_ 등)를 뗀 이름이 같거나 "_이름"으로 끝나면 일치한다.
 env_names:
   # 공개용으로 설계된 키: 클라이언트에 노출돼도 되므로 비밀값으로 보지 않는다

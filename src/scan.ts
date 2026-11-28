@@ -9,7 +9,9 @@ import { loadLabels, type Labels } from "./knowledge/labels.js";
 import { loadServices, type EnvNames, type Service } from "./knowledge/services.js";
 import { collectFiles } from "./scanner/files.js";
 import { projectDetector, readPackageJson } from "./scanner/project.js";
-import { servicesDetector } from "./scanner/services.js";
+import { paymentsDetector, servicesDetector } from "./scanner/services.js";
+import { contentDetector } from "./rules/static/content.js";
+import type { AuditResult } from "./adapters/osv.js";
 import { routesDetector } from "./scanner/routes/index.js";
 import { formsDetector } from "./rules/static/forms.js";
 import { imagesDetector } from "./rules/static/images.js";
@@ -39,16 +41,18 @@ const KNOWLEDGE_DIR = fileURLToPath(new URL("../knowledge/kr/", import.meta.url)
 export interface Knowledge {
   obligations: Obligation[];
   services: Service[];
+  payments: Service[];
   envNames: EnvNames;
   trackingCookies: string[];
   labels: Labels;
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
+    payments,
     envNames: env_names,
     trackingCookies: tracking_cookies,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
@@ -70,8 +74,14 @@ export interface ScanOutput {
 }
 
 // 사실 수집 → 지식 베이스 평가 → 점수. 사용자 프로젝트의 코드는 읽기만 하고 실행하지 않는다.
-// live: --live 크롤 결과 (cli.ts가 브라우저로 미리 모아 넘긴다). 없으면 정적 모드.
-export function scan(root: string, config: Config, options: ScanOptions, kb: Knowledge = loadDefaultKnowledge(), live?: LiveResult): ScanOutput {
+// 브라우저·네트워크가 필요한 입력 (cli.ts가 미리 모아 넘긴다)
+export interface ScanInputs {
+  live?: LiveResult; // --live 크롤 결과. 없으면 정적 모드
+  audit?: AuditResult; // OSV 조회 결과. --no-network면 없음
+}
+
+export function scan(root: string, config: Config, options: ScanOptions, kb: Knowledge = loadDefaultKnowledge(), inputs: ScanInputs = {}): ScanOutput {
+  const { live, audit } = inputs;
   const mode = live ? ("live" as const) : ("static" as const);
   const rendered = live ? liveFacts(live, cookieMatcher(kb.trackingCookies)) : undefined;
   const files = collectFiles(root, config.ignorePaths);
@@ -86,11 +96,13 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   ];
 
   const detectors = [
-    projectDetector, servicesDetector(kb.services), routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
+    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
     secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, patternsDetector,
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 
+  // OSV 조회 결과: 조회한 패키지 전부 (취약점 없으면 vulns: []). --no-network면 Fact를 만들지 않는다 → N/A
+  if (audit) facts.push({ key: "dependency_audit", value: audit.packages });
   if (rendered) {
     // 렌더링 본문은 정적 텍스트에 더한다 (대체하지 않는다, facts.md 4.1)
     const allText = facts.find((f) => f.key === "all_text")!;
@@ -105,7 +117,13 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     schemaVersion: 1,
     tool: { name: "vibe-signoff", version: TOOL_VERSION },
     project: { name: readPackageJson(files)?.name ?? basename(root), framework: String(factMap.get("framework") ?? "unknown") },
-    options: { mode, ...(live ? { liveUrl: live.startUrl } : {}), network: options.network, region: options.region },
+    options: {
+      mode,
+      ...(live ? { liveUrl: live.startUrl } : {}),
+      network: options.network,
+      region: options.region,
+      ...(audit ? { osv: { queried: audit.queried } } : {}),
+    },
     score: summarize(results),
     results,
     knowledge: { unverified: unverifiedArticles(results) },

@@ -95,7 +95,7 @@ export interface Report {
   schemaVersion: 1;
   tool: { name: "vibe-signoff"; version: string };
   project: { name: string; framework: string };
-  options: { mode: "static" | "live"; liveUrl?: string; network: boolean; region: "kr" | "global" };
+  options: { mode: "static" | "live"; liveUrl?: string; network: boolean; region: "kr" | "global"; osv?: { queried: number } };
   score: ScoreSummary;
   results: Result[];
   knowledge: { unverified: string[] }; // 적용된 의무 중 조문 미확인 id

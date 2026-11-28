@@ -21,6 +21,8 @@ const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "대문자·숫자·_ 로 
 const fileSchema = z
   .object({
     services: z.array(serviceSchema),
+    // 결제 SDK (payment_sdks). 형식은 services와 같다 (packages·hosts·files)
+    payments: z.array(serviceSchema),
     // 환경 변수 이름 (클라이언트 접두사 NEXT_PUBLIC_·VITE_ 등을 뗀 뒤 비교)
     env_names: z
       .object({

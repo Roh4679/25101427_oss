@@ -312,3 +312,19 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T113 | 선택 동의 `defaultChecked` (fixture `signup-app`) | 메시지 "선택 동의가 미리 체크되어 있습니다.", 위치 `pages/signup.tsx:30` (`defaultChecked`가 있는 체크박스 줄) |
 | T114 | 키 노출 (fixture `leaky-keys-app`) | `.env:1 (git에 올라가 있음)`, `.env:1 VITE_OPENAI_API_KEY=sk-p****`, `src/main.js:3 OPENAI_API_KEY=sk-p****` |
 
+**7단계 (결제, 광고, 최소 수집, 버튼, 의존성)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T115 | 결제 SDK, 약관 흔적 전혀 없음 (fixture `shop-app`) | `commerce/terms-display` `fail` 확실 → 차단 |
+| T116 | 결제 SDK + `/terms` 페이지 | `commerce/terms-display` `pass`, `ux/terms-page` `na` |
+| T117 | react-router `createBrowserRouter`의 `/privacy` (fixture `shop-app`) | `pages`에 `code-route`, 처리방침·필수 항목 `pass` |
+| T118 | "업계 1위" 문구 | `advertising/unsupported-claims` `needs_review`, 위치 옆에 문구 |
+| T119 | 후기 컴포넌트 안 하드코딩 후기 3개 | `advertising/fake-reviews` `needs_review` |
+| T120 | 주소·전화번호 수집 | `privacy/minimal-collection` `needs_review`, 위치 옆에 받는 항목 |
+| T121 | 버튼 "클릭", 빈 버튼 | `ux/button-labels` `needs_review` (fixture `leaky-keys-app`) |
+| T122 | OSV 응답(녹화)에 취약점 | `security/dependencies` `fail` (높음, 차단 없음), 위치 옆에 `이름@버전 (id)` |
+| T123 | `--no-network` | OSV 요청 없음, `dependency_audit` 없음 → `na` |
+| T124 | OSV 요청 본문 | 이름·버전·생태계만. 프로젝트 이름, 사내 레지스트리·`file:`·workspace 패키지, 경로 없음 |
+| T125 | 골든 테스트 (기존 fixture 4개) | 건너뛴 의무 0개 → 판정·차단·점수까지 정답지와 같음 |
+

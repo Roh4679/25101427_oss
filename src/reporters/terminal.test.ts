@@ -114,6 +114,13 @@ describe("renderTerminal", () => {
     for (const l of out.split("\n")) expect(displayWidth(l)).toBeLessThanOrEqual(40);
   });
 
+  it("OSV를 조회했으면 조회한 패키지 수를 한 줄 보여 준다", () => {
+    const r = report([]);
+    r.options.osv = { queried: 182 };
+    expect(renderTerminal(r)).toContain("OSV에 패키지 이름·버전 182개를 조회했습니다 (사용자 코드는 보내지 않았습니다).");
+    expect(renderTerminal(report([]))).not.toContain("OSV");
+  });
+
   it("사용자 메시지에 금지 표현이 없다", () => {
     const out = renderTerminal(report([result({})]));
     expect(out).not.toMatch(/위법|불법|위반입니다/);

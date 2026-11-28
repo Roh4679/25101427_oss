@@ -14,6 +14,7 @@ services:
   - name: OpenAI
     packages: ["openai"]
     hosts: ["api.openai.com"]
+payments: []
 env_names: { public: [], restricted: [] }
 tracking_cookies: []
 `).services;

@@ -9,6 +9,8 @@ import { scan, TOOL_VERSION } from "./scan.js";
 import { exitCodeOf } from "./score/index.js";
 import { BROWSER_ORDER, launchBrowser, loadLiveTools, type BrowserName } from "./rules/live/browser.js";
 import { crawl, type LiveResult } from "./rules/live/crawl.js";
+import { lockPackages, queryOsv, type AuditResult } from "./adapters/osv.js";
+import { collectFiles } from "./scanner/files.js";
 
 interface ScanFlags {
   live?: string;
@@ -41,23 +43,39 @@ async function renderLive(url: string, pages: string[], preferred?: BrowserName)
   }
 }
 
+// OSV: package-lock.json의 공개 레지스트리 패키지 이름·버전만 보낸다. 실패해도 검사는 계속한다 (N/A + 경고).
+async function auditDependencies(root: string, warn: (m: string) => void): Promise<AuditResult | undefined> {
+  const packages = lockPackages(collectFiles(root).filter((f) => f.path === "package-lock.json"));
+  if (!packages) {
+    warn("package-lock.json이 없어 의존성 취약점(OSV)을 조회하지 않았습니다.");
+    return undefined;
+  }
+  try {
+    return await queryOsv(packages);
+  } catch (e) {
+    warn(`OSV 조회에 실패해 의존성 취약점 검사를 건너뜁니다 (${(e as Error).message}).`);
+    return undefined;
+  }
+}
+
 async function runScan(dirArg: string | undefined, flags: ScanFlags): Promise<number> {
   rejectUnimplemented(flags);
   const root = resolve(dirArg ?? ".");
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new UserError(`폴더가 없습니다: ${root}`);
 
   const config = loadConfig(flags.config ? resolve(flags.config) : join(root, "signoff.config.json"), Boolean(flags.config));
+  const early: string[] = [];
+  const audit = flags.network ? await auditDependencies(root, (m) => early.push(m)) : undefined;
   const live = flags.live ? await renderLive(flags.live, Object.values(config.pages ?? {}).filter((v): v is string => Boolean(v)), flags.browser) : undefined;
   const { report, warnings } = scan(
     root,
     config,
     { network: flags.network, region: flags.region ?? config.region ?? "kr" },
     undefined,
-    live,
+    { live, audit },
   );
 
-  for (const w of warnings) process.stderr.write(`경고: ${w}
-`);
+  for (const w of [...early, ...warnings]) process.stderr.write(`경고: ${w}\n`);
   // 터미널에 바로 출력할 때만 너비에 맞춰 줄을 나눈다 (긴 줄을 터미널이 접으면 공백이 사라져 보인다)
   const width = !flags.output && process.stdout.isTTY ? process.stdout.columns : undefined;
   const text = flags.format === "json" ? renderJson(report) : renderTerminal(report, width);

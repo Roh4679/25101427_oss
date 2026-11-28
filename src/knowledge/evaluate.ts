@@ -283,9 +283,10 @@ export function renderShow(templates: string[], el: unknown, fact: string | unde
   for (const t of templates) {
     let ok = true;
     const out = t.replace(/\{([^}]+)\}/g, (_, field: string) => {
-      const v = pluck(el, splitPath(field)).find((x) => typeof x === "string" && x !== "") as string | undefined;
-      if (v === undefined) ok = false;
-      return v === undefined ? "" : (labels[`${fact}.${field}`]?.[v] ?? v);
+      const names = labels[`${fact}.${field}`] ?? {};
+      const values = [...new Set(strings(pluck(el, splitPath(field))).filter((x) => x !== "").map((x) => names[x] ?? x))];
+      if (values.length === 0) ok = false;
+      return values.join(", ");
     });
     if (ok) return out;
   }

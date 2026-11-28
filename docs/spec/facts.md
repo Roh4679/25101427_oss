@@ -57,8 +57,8 @@ interface PageRoute {
 | `uses_anthropic` | `boolean` | scanner | `@anthropic-ai/sdk` 의존성 또는 `api.anthropic.com` 호출 | 2 |
 | `uses_vercel` | `boolean` | scanner | `vercel.json` 또는 `@vercel/*` 의존성 | 2 |
 | `overseas_services` | `string[]` | scanner | `knowledge/kr/services.yaml`의 대응표(패키지·호출 호스트·설정 파일 → 서비스 표시 이름)와 맞는 서비스, 대응표 순서. 대응표는 코드에 두지 않는다 | 3 |
-| `payment_sdks` | `{ name: string } & Loc[]` | scanner | `@tosspayments/*`, `@portone/*`, `iamport`, `stripe` 등 의존성·스크립트 | 7 |
-| `dependency_audit` | `{ name, version, vulns: string[], suspicious?: "not_found" \| "new" \| "low_downloads" }[]` | adapters/osv | OSV 조회 결과. `--no-network`면 **Fact를 만들지 않는다** | 7 |
+| `payment_sdks` | `{ name: string } & Loc[]` | scanner | `knowledge/kr/services.yaml` `payments`의 패키지(의존성)·SDK 스크립트 주소와 맞는 결제 서비스. 위치는 `package.json` 줄 또는 스크립트가 있는 줄 | 7 |
+| `dependency_audit` | `{ name: string; version: string; vulns: string[] }[]` | adapters/osv | OSV로 조회한 패키지 **전부** (취약점이 없으면 `vulns: []`, 있으면 OSV id 목록). `package-lock.json`의 공개 레지스트리(`registry.npmjs.org`) 패키지만 조회한다. `--no-network`이거나 lock 파일이 없거나 조회에 실패하면 **Fact를 만들지 않는다** (N/A). 등록 시기·다운로드 수(지어낸 패키지 탐지)는 다음 단계 | 7 |
 
 ## 2. 페이지 (src/scanner/routes)
 
@@ -72,7 +72,7 @@ interface PageRoute {
 - **next-app**: `app/**/page.{tsx,jsx,ts,js}`. `(group)` 폴더는 주소에서 뺀다. `_` 로 시작하는 폴더, `@slot` 폴더는 제외.
 - **next-pages**: `pages/**/*.{tsx,jsx,ts,js}`. `_app`, `_document`, `api/` 제외. `index`는 상위 경로.
 - **static-html**: 루트와 `public/`의 `*.html`. `index.html` → `/`, 그 외 `/<이름>.html`.
-- **react-router** (7단계): `<Route path>` JSX, `createBrowserRouter([...])`의 `path`.
+- **react-router** (7단계, `source: "code-route"`): `react-router`·`react-router-dom`을 import하는 파일의 `<Route path>` JSX와 `{ path: "...", element: <X /> }` 객체. 페이지 파일은 `element` 컴포넌트의 import 경로로 찾는다. 상대 경로(`privacy`)는 `/privacy`로, `*`는 제외. 중첩 라우트의 부모 경로는 합치지 않는다.
 - 공통 제외: `node_modules`, `.git`, `.next`, `dist`, `build`, `coverage`.
 
 ## 3. 개인정보 (src/rules/static)
@@ -102,11 +102,11 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
-| `visible_text` | `{ text: string } & Loc[]` | `text` | JSX 텍스트 노드, HTML 본문 텍스트 (주석, script, style 제외) | 7 |
+| `visible_text` | `{ text: string } & Loc[]` | `text` | JSX 텍스트 노드, HTML 본문 텍스트 (주석, script, style 제외). **아직 만들지 않는다**: 광고 문구 검사는 문자열 상수도 보도록 `all_text`를 쓴다 | 7 |
 | `all_text` | `{ text: string; source: "jsx" \| "string" \| "markdown" \| "html" \| "i18n" \| "live" } & Partial<Loc>[]` | `text` | **사용자에게 보이는 텍스트 전체.** 치명 항목의 흔적 패턴(`trace`) 확인용 (`evidence-dsl.md` 3.3). 수집 범위와 제외 규칙은 아래 4.1 | 4 |
-| `buttons` | `{ label: string } & Loc[]` | `text` | `<button>`, `input[type=submit\|button]`, `role="button"`의 라벨. 라벨 없음은 `""` | 7 |
-| `review_components` | `Loc[]` | `reviews` | 이름에 review·testimonial·후기가 들어간 컴포넌트 | 7 |
-| `hardcoded_reviews` | `{ count: number } & Loc[]` | `reviews` | 후기 컴포넌트 안의 하드코딩 배열(이름 + 별점/본문 필드를 가진 객체 2개 이상) | 7 |
+| `buttons` | `{ label: string } & Loc[]` | `content` | `<button>`, `input[type=submit\|button]`, `role="button"`의 라벨. 라벨 없음은 `""` | 7 |
+| `review_components` | `Loc[]` | `content` | 이름에 review·testimonial·후기가 들어간 컴포넌트 | 7 |
+| `hardcoded_reviews` | `{ count: number } & Loc[]` | `content` | 후기 컴포넌트 안의 하드코딩 배열(이름 + 별점/본문 필드를 가진 객체 2개 이상) | 7 |
 
 ### 4.1 `all_text` 수집 범위
 

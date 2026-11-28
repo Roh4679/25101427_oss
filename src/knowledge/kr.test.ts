@@ -21,24 +21,32 @@ const POLICY_TEXT =
 const privacy = (text?: string): PageRoute => ({ path: "/privacy", source: "file-route", ...(text ? { text } : {}) });
 
 describe("knowledge/kr 항목별 통과·실패", () => {
-  it("로드되고, 4~6단계 의무 17개가 있다", () => {
+  it("로드되고, 4~7단계 의무 25개가 있다", () => {
     expect(KB.obligations.map((o) => o.id).sort()).toEqual([
       "accessibility/axe-summary",
       "accessibility/color-contrast",
       "accessibility/img-alt",
       "accessibility/keyboard-form",
+      "advertising/fake-reviews",
+      "advertising/unsupported-claims",
+      "commerce/business-info",
+      "commerce/refund-policy",
+      "commerce/terms-display",
       "privacy/analytics-disclosure",
       "privacy/consent-checkbox",
       "privacy/cookie-before-consent",
       "privacy/cookie-consent",
       "privacy/embed-disclosure",
+      "privacy/minimal-collection",
       "privacy/overseas-transfer",
       "privacy/policy-contents",
       "privacy/policy-page",
       "security/dangerous-patterns",
       "security/db-access",
+      "security/dependencies",
       "security/rls-open-write",
       "security/secret-exposure",
+      "ux/button-labels",
       "ux/terms-page",
     ]);
   });
@@ -181,6 +189,58 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(warnings.join()).not.toContain("rls-open-write");
   });
 
+  describe("7단계 의무 통과·실패", () => {
+    const PAY = { payment_sdks: [{ name: "토스페이먼츠", file: "package.json", line: 3 }] };
+    const text = (...t: string[]) => t.map((x) => ({ text: x, source: "jsx", file: "src/a.jsx", line: 1 }));
+
+    it("commerce/terms-display: 약관 흔적 없음 → 확실한 실패(차단) / 약관 페이지 → 통과 / 결제 없음 → N/A", () => {
+      expect(status(PAY)["commerce/terms-display"]).toMatchObject({ status: "fail", grade: "critical" });
+      expect(status({ ...PAY, pages: [{ path: "/terms", source: "code-route" }] })["commerce/terms-display"]!.status).toBe("pass");
+      expect(status({ ...PAY, all_text: text("이용약관에 동의합니다") })["commerce/terms-display"]).toMatchObject({ status: "needs_review", mitigated: true });
+      expect(status({})["commerce/terms-display"]!.status).toBe("na");
+    });
+    it("commerce/business-info: 4개 → 통과 / 3개(흔적 있음) → 확인 필요 / 흔적 없음 → 실패", () => {
+      const four = text("상호: 리셀마켓", "대표자: 홍길동", "사업자등록번호: 123-45-67890", "통신판매업 신고번호: 2026-서울-0000");
+      expect(status({ ...PAY, all_text: four })["commerce/business-info"]!.status).toBe("pass");
+      expect(status({ ...PAY, all_text: four.slice(0, 3) })["commerce/business-info"]).toMatchObject({ status: "needs_review", score: 0.5 });
+      expect(status({ ...PAY, all_text: text("상호: 리셀마켓") })["commerce/business-info"]!.status).toBe("fail");
+    });
+    it("commerce/refund-policy: 페이지 본문에 청약철회 → 통과 / 컴포넌트에만 → 확인 필요", () => {
+      expect(status({ ...PAY, pages: [{ path: "/checkout", source: "code-route", text: "7일 이내 청약철회" }] })["commerce/refund-policy"]!.status).toBe("pass");
+      expect(status({ ...PAY, all_text: text("7일 이내 청약철회") })["commerce/refund-policy"]!.status).toBe("needs_review");
+    });
+    it("advertising/unsupported-claims: '업계 1위' → 확인 필요(위치 옆에 문구) / 일반 문구 → 통과", () => {
+      const r = status({ all_text: text("업계 1위 명품 거래") })["advertising/unsupported-claims"]!;
+      expect(r).toMatchObject({ status: "needs_review", findings: [{ detail: "업계 1위 명품 거래" }] });
+      expect(status({ all_text: text("정품만 판매합니다") })["advertising/unsupported-claims"]!.status).toBe("pass");
+    });
+    it("advertising/fake-reviews: 하드코딩 후기 → 확인 필요 / 후기 컴포넌트 없음 → N/A", () => {
+      const comp = { review_components: [{ file: "src/Reviews.jsx", line: 1 }] };
+      expect(status({ ...comp, hardcoded_reviews: [{ count: 3, file: "src/Reviews.jsx", line: 1 }] })["advertising/fake-reviews"]!.status).toBe("needs_review");
+      expect(status({ ...comp, hardcoded_reviews: [] })["advertising/fake-reviews"]!.status).toBe("pass");
+      expect(status({})["advertising/fake-reviews"]!.status).toBe("na");
+    });
+    it("privacy/minimal-collection: 주소·전화번호 → 확인 필요(받는 항목 표시) / 이메일만 → 통과", () => {
+      const fields = [{ name: "email", kind: "email" }, { name: "addr", kind: "address" }, { name: "tel", kind: "phone" }];
+      const r = status({ ...PERSONAL, personal_forms: [{ ...form(), fields }] })["privacy/minimal-collection"]!;
+      expect(r).toMatchObject({ status: "needs_review", findings: [{ detail: "이메일, 주소, 전화번호" }] });
+      expect(status(PERSONAL)["privacy/minimal-collection"]!.status).toBe("pass");
+    });
+    it("ux/button-labels: '클릭'·빈 버튼 → 확인 필요 / 명확한 문구 → 통과", () => {
+      const r = status({ buttons: [{ label: "클릭", file: "a.html", line: 3 }, { label: "", file: "a.html", line: 4 }] })["ux/button-labels"]!;
+      expect(r.status).toBe("needs_review");
+      expect(r.findings.map((f) => f.detail)).toEqual(['"클릭"', "(라벨 없음)"]);
+      expect(status({ buttons: [{ label: "결제하기" }] })["ux/button-labels"]!.status).toBe("pass");
+    });
+    it("security/dependencies: 취약점 있음 → 실패(높음, 차단 아님) / 없음 → 통과 / 조회 안 함(--no-network) → N/A", () => {
+      const vuln = { dependency_audit: [{ name: "lodash", version: "4.17.15", vulns: ["GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"] }, { name: "zod", version: "4.6.7", vulns: [] }] };
+      const r = status(vuln)["security/dependencies"]!;
+      expect(r).toMatchObject({ status: "fail", grade: "high", findings: [{ detail: "lodash@4.17.15 (GHSA-29mw-wpgm-hmr9, GHSA-35jh-r3h4-6jhm)" }] });
+      expect(status({ dependency_audit: [{ name: "zod", version: "4.6.7", vulns: [] }] })["security/dependencies"]!.status).toBe("pass");
+      expect(status({})["security/dependencies"]!.status).toBe("na");
+    });
+  });
+
   it("security/dangerous-patterns: 통과 / 확인 필요(semi)", () => {
     expect(status({ dangerous_patterns: [] })["security/dangerous-patterns"]!.status).toBe("pass");
     expect(status({ dangerous_patterns: [{ kind: "eval", file: "a.ts", line: 1 }] })["security/dangerous-patterns"]!.status).toBe("needs_review");
@@ -188,10 +248,10 @@ describe("knowledge/kr 항목별 통과·실패", () => {
 
   it("법적 항목의 조문은 모두 미확인(TODO)이고 references가 있다, 약관·보안은 principle 없음", () => {
     for (const o of KB.obligations) {
-      if (o.id === "ux/terms-page" || o.category === "security") expect(o.principle).toBeUndefined();
+      if (o.category === "ux" || o.category === "security") expect(o.principle).toBeUndefined();
       else expect(o.principle, o.id).toMatchObject({ article: "TODO-확인필요", source: null, verified_at: null, references: expect.any(Array) });
     }
     const results = Object.values(status({ ...PERSONAL, pages: [privacy()] }));
-    expect(unverifiedArticles(results)).toEqual(["privacy/policy-page", "privacy/policy-contents", "privacy/consent-checkbox"]);
+    expect(unverifiedArticles(results)).toEqual(["advertising/unsupported-claims", "privacy/policy-page", "privacy/policy-contents", "privacy/consent-checkbox", "privacy/minimal-collection"]);
   });
 });

@@ -74,3 +74,18 @@
   fix: >-
     정책 조건을 auth.uid() = user_id처럼 본인 데이터로 좁히세요.
     누구나 수정·삭제하도록 의도했다면 signoff.config.json의 confirmations에 "security/rls-open-write": "pass"를 적으세요.
+
+- id: security/dependencies
+  category: security
+  check: auto
+  # L2: 보안 관행 / I3: 알려진 취약점 악용 / P2: 오래된 lock 파일에서 가끔 (기획서 5.2 SEC-04)
+  factors: { L: 2, I: 3, P: 2 }
+  # OSV 조회를 했을 때만 (--no-network면 Fact가 없어 N/A)
+  trigger: dependency_audit
+  evidence:
+    - none: { fact: dependency_audit, field: vulns }
+      show: ["{name}@{version} ({vulns})"]
+  message: 알려진 취약점이 있는 패키지 버전을 쓰고 있습니다 (OSV).
+  fix: >-
+    npm audit fix 또는 npm install <패키지>@latest로 취약점이 고쳐진 버전으로 올리세요.
+    취약점 내용은 https://osv.dev 에서 id로 찾아볼 수 있습니다.

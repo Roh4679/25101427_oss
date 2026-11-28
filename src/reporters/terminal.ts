@@ -115,6 +115,7 @@ export function renderTerminal(report: Report, width?: number): string {
   }
   if (report.results.length === 0) lines.push("", "  적용된 검사 항목이 없습니다 (지식 베이스가 비어 있음).");
 
+  if (report.options.osv) lines.push("", `  OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).`);
   const unverifiedIds = report.knowledge.unverified;
   if (unverifiedIds.length > 0) lines.push("", `  조문 미확인 의무 ${unverifiedIds.length}개: ${unverifiedIds.join(", ")}`);
   lines.push("", `  ※ ${report.disclaimer}`, "");

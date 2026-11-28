@@ -5,4 +5,5 @@
 | 단계 | 할 일 | 메모 |
 |---|---|---|
 | 8 | commander 기본 메시지(도움말 `Usage:`, `error: unknown option` 등) 한국어화 | 지금은 오류 앞에 "명령줄 오류:"만 붙인다 (`src/cli.ts`) |
-| 7 | `commerce/terms-display` 추가 (L3·I2·P3 = 18, `trace` 필요, 전자상거래법 제10조 제1항 제5호·시행규칙 제7조는 `references`) + 정답지 4개에 `"commerce/terms-display": "na"` 추가 | 사용자 승인 (2026-11-28). 바꾼 뒤 diff만 보여 준다 |
+| 8 이후 (별도 단계) | AI가 지어낸 패키지 탐지: 최근 등록·저다운로드 패키지 (lock 파일이 있으면 "레지스트리에 없음"은 드묾) | 7단계 후 계획을 보여 주기로 함 (2026-11-29). npm 레지스트리·다운로드 API 추가 요청 → 별도 승인 |
+| — | shop-app `expected.draft.json` 검토·확정 | 사용자 |
