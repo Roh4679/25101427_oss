@@ -187,7 +187,8 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
   if ("review_if" in e) {
     // 사실만으로는 판정할 수 없는 경우: 사람이 확인해야 한다
     if (!evalCondition(e.review_if.when, facts)) return step("pass", 1);
-    return step("unknown", 0, ["needs_review"], [{ message: e.message ?? e.review_if.message, fix: ctx.o.fix ?? "" }]);
+    // 사람이 확인해야 하는 경우라 확실한 실패가 아니다 (치명 항목도 차단하지 않는다)
+    return { ...step("unknown", 0, ["needs_review"], [{ message: e.message ?? e.review_if.message, fix: ctx.o.fix ?? "" }]), certain: false };
   }
   if ("every" in e || "none" in e) {
     const isEvery = "every" in e;
@@ -284,7 +285,8 @@ export function renderShow(templates: string[], el: unknown, fact: string | unde
     let ok = true;
     const out = t.replace(/\{([^}]+)\}/g, (_, field: string) => {
       const names = labels[`${fact}.${field}`] ?? {};
-      const values = [...new Set(strings(pluck(el, splitPath(field))).filter((x) => x !== "").map((x) => names[x] ?? x))];
+      const raw = pluck(el, splitPath(field)).flatMap((x) => (typeof x === "number" ? [String(Math.round(x * 100) / 100)] : typeof x === "string" ? [x] : []));
+      const values = [...new Set(raw.filter((x) => x !== "").map((x) => names[x] ?? x))];
       if (values.length === 0) ok = false;
       return values.join(", ");
     });

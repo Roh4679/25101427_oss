@@ -1,12 +1,17 @@
 import { UserError } from "../../config.js";
 import type { Browser, LiveTools } from "./browser.js";
+import { ACTIVE_KEY, BLUR_ACTIVE, FOCUSABLE_COUNT, MARK_FORMS, PAGE_INFO } from "./page-scripts.js";
 
 // 렌더링 크롤러 (facts.md 7장 렌더링 규칙). 부수효과(브라우저)는 이 파일에만 둔다.
 // 같은 origin만, GET으로 열기만 한다. 폼 제출·로그인 시도·반복 요청은 하지 않는다.
+// page.evaluate에는 함수를 넘기지 않고 page-scripts.ts의 문자열만 넘긴다 (tsx의 __name 문제).
 
 export const MAX_PAGES = 20;
 const TIMEOUT_MS = 15_000;
+const SETTLE_MS = 5_000; // SPA가 링크·본문을 그릴 때까지 기다리는 최대 시간
 const SKIP_EXT = /\.(?:pdf|zip|png|jpe?g|gif|webp|svg|ico|mp4|mp3|woff2?|css|js|json|xml|txt)$/i;
+
+export type LiveCheck = "axe" | "keyboard";
 
 export interface LivePage {
   url: string; // 요청한 주소
@@ -15,9 +20,10 @@ export interface LivePage {
   title: string;
   text: string;
   hasPassword: boolean;
-  axe: { id: string; impact: string; nodes: number }[];
-  contrast: { selector: string; ratio: number }[];
+  axe: { id: string; impact: string; nodes: number; targets: string[] }[];
+  contrast: { selector: string; text: string; ratio: number; expected: string }[];
   forms: { total: number; missing: number };
+  errors?: { check: LiveCheck; message: string }[]; // 이 페이지에서 실행하지 못한 검사 (다른 검사는 계속한다)
 }
 
 export interface LiveResult {
@@ -42,57 +48,75 @@ type Page = Awaited<ReturnType<Browser["newPage"]>>;
 
 // Tab만으로 폼의 모든 입력란과 제출 버튼에 닿는지 (입력하거나 제출하지는 않는다)
 async function keyboardForms(page: Page): Promise<{ total: number; missing: number }> {
-  const forms = await page.evaluate(() => {
-    const visible = (el: Element) => {
-      const r = (el as HTMLElement).getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
-    };
-    let id = 0;
-    return [...document.querySelectorAll("form")].slice(0, 5).map((form) => {
-      const fields = [...form.querySelectorAll("input:not([type=hidden]), select, textarea, button, [type=submit]")].filter(visible);
-      for (const f of fields) f.setAttribute("data-vs-key", String(id++));
-      const submit = fields.filter((f) => f.matches("button:not([type=button]):not([type=reset]), input[type=submit]"));
-      return { keys: fields.map((f) => f.getAttribute("data-vs-key")!), submitKeys: submit.map((f) => f.getAttribute("data-vs-key")!) };
-    });
-  });
+  const forms = (await page.evaluate(MARK_FORMS)) as { keys: string[]; submitKeys: string[] }[];
   if (forms.length === 0) return { total: 0, missing: 0 };
-  const focusable = await page.evaluate(() => document.querySelectorAll("a, button, input, select, textarea, [tabindex]").length);
+  const focusable = (await page.evaluate(FOCUSABLE_COUNT)) as number;
   const reached = new Set<string>();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(BLUR_ACTIVE);
   for (let i = 0; i < Math.min(focusable + 5, 200); i++) {
     await page.keyboard.press("Tab");
-    const key = await page.evaluate(() => document.activeElement?.getAttribute("data-vs-key") ?? null);
+    const key = (await page.evaluate(ACTIVE_KEY)) as string | null;
     if (key) reached.add(key);
   }
   const ok = (f: { keys: string[]; submitKeys: string[] }) => f.submitKeys.length > 0 && f.keys.every((k) => reached.has(k));
   return { total: forms.length, missing: forms.filter((f) => !ok(f)).length };
 }
 
+const MAX_TARGETS = 3;
+const snippet = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 20);
+
+async function axeCheck(tools: LiveTools, page: Page): Promise<Pick<LivePage, "axe" | "contrast">> {
+  const result = await new tools.AxeBuilder({ page }).analyze();
+  const axe = result.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact ?? "unknown",
+    nodes: v.nodes.length,
+    targets: v.nodes.slice(0, MAX_TARGETS).map((n) => n.target.join(" ")),
+  }));
+  const contrast = result.violations
+    .filter((v) => v.id === "color-contrast")
+    .flatMap((v) =>
+      v.nodes.map((n) => {
+        const data = (n.any[0]?.data ?? {}) as { contrastRatio?: number; expectedContrastRatio?: string };
+        return { selector: n.target.join(" "), text: snippet(n.html), ratio: Number(data.contrastRatio ?? 0), expected: data.expectedContrastRatio ?? "4.5:1" };
+      }),
+    );
+  return { axe, contrast };
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message.split("\n")[0]! : String(e));
+
 async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page: LivePage; links: string[] }> {
   let status = 0;
+  const empty = { title: "", text: "", hasPassword: false, axe: [], contrast: [], forms: { total: 0, missing: 0 } };
   try {
     const res = await page.goto(url, { waitUntil: "load", timeout: TIMEOUT_MS });
     status = res?.status() ?? 0;
   } catch {
-    return { page: { url, finalUrl: url, status: 0, title: "", text: "", hasPassword: false, axe: [], contrast: [], forms: { total: 0, missing: 0 } }, links: [] };
+    return { page: { url, finalUrl: url, status: 0, ...empty }, links: [] };
   }
-  const info = await page.evaluate(() => ({
-    title: document.title,
-    text: document.body?.innerText ?? "",
-    hasPassword: document.querySelector("input[type=password]") !== null,
-    links: [...document.querySelectorAll("a[href]")].map((a) => (a as HTMLAnchorElement).href),
-  }));
-  let axe: LivePage["axe"] = [];
-  let contrast: LivePage["contrast"] = [];
-  if (status >= 200 && status < 300) {
-    const result = await new tools.AxeBuilder({ page }).analyze();
-    axe = result.violations.map((v) => ({ id: v.id, impact: v.impact ?? "unknown", nodes: v.nodes.length }));
-    contrast = result.violations
-      .filter((v) => v.id === "color-contrast")
-      .flatMap((v) => v.nodes.map((n) => ({ selector: n.target.join(" "), ratio: Number((n.any[0]?.data as { contrastRatio?: number })?.contrastRatio ?? 0) })));
+  // SPA는 load 뒤에 화면을 그린다: 네트워크가 잠잠해질 때까지 조금 기다린다 (최대 5초)
+  await page.waitForLoadState("networkidle", { timeout: SETTLE_MS }).catch(() => undefined);
+  const info = (await page.evaluate(PAGE_INFO)) as { title: string; text: string; hasPassword: boolean; links: string[] };
+  const ok = status >= 200 && status < 300;
+  const errors: NonNullable<LivePage["errors"]> = [];
+  // 검사 하나가 실패해도 그 검사만 "실행하지 못함"으로 남기고 계속한다
+  let axe: Pick<LivePage, "axe" | "contrast"> = { axe: [], contrast: [] };
+  let forms = { total: 0, missing: 0 };
+  if (ok) {
+    try {
+      axe = await axeCheck(tools, page);
+    } catch (e) {
+      errors.push({ check: "axe", message: message(e) });
+    }
+    try {
+      forms = await keyboardForms(page);
+    } catch (e) {
+      errors.push({ check: "keyboard", message: message(e) });
+    }
   }
-  const forms = status >= 200 && status < 300 ? await keyboardForms(page) : { total: 0, missing: 0 };
-  return { page: { url, finalUrl: page.url(), status, title: info.title, text: info.text, hasPassword: info.hasPassword, axe, contrast, forms }, links: info.links };
+  const p: LivePage = { url, finalUrl: page.url(), status, title: info.title, text: info.text, hasPassword: info.hasPassword, ...axe, forms };
+  return { page: errors.length > 0 ? { ...p, errors } : p, links: info.links };
 }
 
 // startUrl에서 너비 우선으로 같은 origin 페이지를 최대 20개 연다. extra(설정 파일 pages의 같은 origin 주소)는 먼저 넣는다.

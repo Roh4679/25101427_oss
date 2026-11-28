@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { UserError } from "../../config.js";
 import { cookieMatcher, loadServices } from "../../knowledge/services.js";
@@ -11,6 +14,16 @@ import { liveFacts } from "./facts.js";
 
 const SITE_DIR = join(import.meta.dirname, "../../../test/live-site");
 const TRACKING = cookieMatcher(loadServices(join(import.meta.dirname, "../../../knowledge/kr/services.yaml")).tracking_cookies);
+
+const REPO = join(import.meta.dirname, "../../..");
+
+it("page.evaluate에 함수를 넘기지 않는다 (tsx가 __name()을 끼워 넣어 브라우저에서 멈춤, 2026-11-29 실제 프로젝트에서 발견)", () => {
+  const dir = join(REPO, "src/rules/live");
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts"))) {
+    const src = readFileSync(join(dir, f), "utf8");
+    expect(src, f).not.toMatch(/\.evaluate\(\s*(?:async\b|function\b|\(|[A-Za-z_$][\w$]*\s*=>)/);
+  }
+});
 
 describe("sameOriginUrl", () => {
   const o = "http://a.test";
@@ -121,6 +134,42 @@ describe.skipIf(!browser)("렌더링 크롤 (실제 브라우저)", () => {
     expect(by("/members")).toMatchObject({ status: 200, hasPassword: true });
     expect(new URL(by("/members").finalUrl).pathname).toBe("/login.html");
     expect(by("/spa/terms").status).toBe(200);
+  });
+
+  it("tsx(npm run dev)로 실행해도 page.evaluate가 동작한다 (재현: __name is not defined)", async () => {
+    const { stdout } = await promisify(execFile)(process.execPath, [join(REPO, "node_modules/tsx/dist/cli.mjs"), join(REPO, "test/live-site/tsx-crawl.ts")], {
+      cwd: REPO,
+      timeout: 120_000,
+    });
+    expect(JSON.parse(stdout)).toMatchObject({ forms: { total: 2, missing: 1 }, errors: [] });
+  }, 150_000);
+
+  it("SPA가 load 뒤에 그린 링크도 따라간다", async () => {
+    const r = await crawl(tools!, browser!, `${site.url}/spa-delayed`);
+    expect(r.pages.map((p) => new URL(p.url).pathname)).toContain("/terms.html");
+  }, 120_000);
+
+  it("검사 하나(axe)가 실패해도 다른 검사·페이지는 계속한다", async () => {
+    const broken = { ...tools!, AxeBuilder: class { constructor() {} analyze(): never { throw new Error("axe 실패 재현"); } } } as unknown as LiveTools;
+    const r = await crawl(broken, browser!, `${site.url}/`);
+    expect(r.pages.length).toBeGreaterThan(1);
+    expect(r.pages[0]).toMatchObject({ errors: [{ check: "axe", message: "axe 실패 재현" }], forms: { total: 2, missing: 1 } });
+    const { report, warnings } = scan(SITE_DIR, {}, { network: false, region: "global" }, undefined, { live: r });
+    const by = (id: string) => report.results.find((x) => x.id === id)!;
+    expect(by("accessibility/color-contrast")).toMatchObject({ status: "needs_review" });
+    expect(by("accessibility/axe-summary")).toMatchObject({ status: "needs_review" });
+    expect(by("accessibility/keyboard-form").status).toBe("partial"); // 키보드 검사는 그대로
+    expect(by("privacy/cookie-before-consent").status).toBe("fail"); // 쿠키 검사도 그대로
+    expect(warnings.join()).toContain("렌더링 검사(axe)를 실행하지 못했습니다");
+  }, 120_000);
+
+  it("대비 실패는 선택자·글자·실제 대비·기준, axe 요약은 규칙 id·개수·대표 요소를 위치 옆에", () => {
+    const { report } = scan(SITE_DIR, {}, { network: false, region: "kr" }, undefined, { live });
+    const contrast = report.results.find((x) => x.id === "accessibility/color-contrast")!;
+    expect(contrast.findings[0]!.detail).toMatch(/^p '흐린 글자' [\d.]+:1 \(기준 4\.5:1\)$/);
+    const axe = report.results.find((x) => x.id === "accessibility/axe-summary")!;
+    expect(axe.findings.some((f) => /^color-contrast \d+개: /.test(f.detail ?? ""))).toBe(true);
+    expect(report.options.livePages).toBe(live.pages.length);
   });
 
   it("T109 시작 페이지가 열리지 않으면(404·연결 실패) 오류 — 렌더링 항목을 통과로 두지 않는다", async () => {

@@ -35,6 +35,9 @@ export async function startSite(otherOrigin = "http://127.0.0.1:9"): Promise<Tes
     if (path === "/terms.html" || path === "/login.html") return send(200, readFileSync(join(dir, path.slice(1)), "utf8"));
     if (path === "/dynamic-refund") return send(200, html("<h1>환불 안내</h1><p>결제 후 7일 이내 청약철회가 가능합니다.</p>"));
     if (path === "/members") return send(302, "", { location: "/login.html" });
+    // SPA: load 뒤 300ms에 링크를 그린다 (react-router <Link>처럼 <a href>)
+    if (path === "/spa-delayed")
+      return send(200, html(`<div id="root"></div><script>setTimeout(function(){document.getElementById("root").innerHTML='<a href="/terms.html">이용약관</a>';},300)</script>`));
     if (path === "/many") return send(200, html(Array.from({ length: 25 }, (_, i) => `<a href="/p/${i}">${i}</a>`).join(" ")));
     if (path.startsWith("/p/")) return send(200, html(`<p>페이지 ${path}</p>`));
     return send(404, html("<h1>없음</h1>"));

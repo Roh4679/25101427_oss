@@ -112,6 +112,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const factMap = new Map(facts.map((f) => [f.key, f.value]));
   const evals = new Map(kb.obligations.map((o) => [o.id, evaluate(o, factMap, mode, kb.labels)]));
   const { results, warnings } = buildResults(kb.obligations, evals, config, mode);
+  for (const p of live?.pages ?? []) for (const e of p.errors ?? []) warnings.push(`렌더링 검사(${e.check})를 실행하지 못했습니다: ${p.url} (${e.message}). 그 항목은 확인 필요로 표시합니다.`);
 
   const report: Report = {
     schemaVersion: 1,
@@ -119,7 +120,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     project: { name: readPackageJson(files)?.name ?? basename(root), framework: String(factMap.get("framework") ?? "unknown") },
     options: {
       mode,
-      ...(live ? { liveUrl: live.startUrl } : {}),
+      ...(live ? { liveUrl: live.startUrl, livePages: live.pages.length } : {}),
       network: options.network,
       region: options.region,
       ...(audit ? { osv: { queried: audit.queried } } : {}),

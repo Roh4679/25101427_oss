@@ -178,13 +178,16 @@ git 추적 규칙
 
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
-| `axe_violations` | `{ id: string; impact: string; nodes: number; url: string }[]` | `axe` | axe-core 결과 요약 | 6 |
-| `contrast_failures` | `{ selector: string; ratio: number; url: string }[]` | `axe` | axe `color-contrast` 위반 | 6 |
+| `axe_violations` | `{ id: string; impact: string; nodes: number; targets: string[]; url: string }[]` | `axe` | axe-core 결과 요약. `targets`: 대표 요소 선택자 최대 3개 (전체 개수는 `nodes`) | 6 |
+| `contrast_failures` | `{ selector: string; text: string; ratio: number; expected: string; url: string }[]` | `axe` | axe `color-contrast` 위반. `text`: 요소 글자 앞 20자, `ratio`: 실제 대비, `expected`: 기준 (예: `4.5:1`) | 6 |
+| `live_check_errors` | `{ check: "axe" \| "keyboard"; message: string; url: string }[]` | `crawl` | 그 페이지에서 실행하지 못한 렌더링 검사. 해당 의무만 확인 필요가 되고, 다른 검사와 정적 결과는 그대로 낸다 | 6 |
 | `keyboard_forms` | `{ total: number; missing: number; items: { url: string }[] }` | `keyboard` | 렌더링한 페이지의 폼 중 Tab만으로 모든 입력란과 제출 버튼에 닿지 못한 폼 수 (`img_missing_alt`와 같은 `total/missing/items` 형태). 폼이 없으면 Fact를 만들지 않는다 | 6 |
 | `cookies_before_consent` | `{ name: string; domain: string; url: string }[]` | `cookies` | 첫 페이지를 연 직후(아무것도 누르기 전) 설정된 쿠키 중 이름이 `services.yaml` `tracking_cookies`에 맞는 것 | 6 |
 
 렌더링 규칙 (src/rules/live)
 - `--live <url>`과 **같은 origin**의 페이지만 연다. 시작 주소에서 `<a href>`를 따라 너비 우선으로 최대 20페이지. `pages`에 설정으로 지정한 같은 origin 주소도 연다. 다른 origin은 열지 않는다.
+- `load` 뒤 네트워크가 잠잠해질 때까지 최대 5초 기다린 다음 본문·링크를 읽는다 (SPA가 그린 `<a href>`, react-router `<Link>` 포함).
+- 브라우저에서 실행할 코드는 문자열로 넘긴다 (`src/rules/live/page-scripts.ts`). 함수로 넘기면 tsx(esbuild keepNames)가 `__name()`을 끼워 넣어 브라우저에서 멈춘다.
 - GET으로 열기만 한다. 폼 제출, 로그인 시도, 반복 요청은 하지 않는다 (CLAUDE.md 도구 자체의 보안).
 - 연 페이지는 `pages`에 `source: "live"`로 더하고(같은 주소의 정적 라우트가 있으면 합친다), 본문은 `all_text`에 `source: "live"`로 **더한다**.
 - 브라우저: 설치된 Chrome → Edge → Playwright Chromium 순서 (`--browser`로 고정 가능, cli.md 6장). 모두 안 되면 설치 안내와 함께 종료 코드 2.

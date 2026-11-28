@@ -36,6 +36,8 @@ export function liveFacts(live: LiveResult, isTracking: (name: string) => boolea
     { key: "cookies_before_consent", value: live.firstCookies.filter((c) => isTracking(c.name)).map((c) => ({ ...c, url: live.startUrl })) },
     { key: "axe_violations", value: ok.flatMap((p) => p.axe.map((v) => ({ ...v, url: p.url }))) },
     { key: "contrast_failures", value: ok.flatMap((p) => p.contrast.map((c) => ({ ...c, url: p.url }))) },
+    // 실행하지 못한 렌더링 검사 (그 의무만 확인 필요가 된다)
+    { key: "live_check_errors", value: live.pages.flatMap((p) => (p.errors ?? []).map((e) => ({ ...e, url: p.url }))) },
     ...(formTotal > 0
       ? [
           {

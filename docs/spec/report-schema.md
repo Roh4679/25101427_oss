@@ -9,7 +9,7 @@ interface Report {
   schemaVersion: 1;
   tool: { name: "vibe-signoff"; version: string };
   project: { name: string; framework: string };
-  options: { mode: "static" | "live"; liveUrl?: string; network: boolean; region: "kr" | "global"; osv?: { queried: number } };  // osv: OSV로 조회한 패키지 수
+  options: { mode: "static" | "live"; liveUrl?: string; livePages?: number; network: boolean; region: "kr" | "global"; osv?: { queried: number } };  // osv: OSV로 조회한 패키지 수
   score: {
     total: number;                 // 0~100 정수
     verdict: Verdict;
