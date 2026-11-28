@@ -1,4 +1,5 @@
 import type { Category, Finding, Grade, Report, Result, Status, Verdict } from "../types.js";
+import { wrapText } from "./wrap.js";
 
 // 한국어 표시 이름: docs/spec/report-schema.md 2장, 배치: 6장
 export const VERDICT_LABEL: Record<Verdict, string> = {
@@ -73,7 +74,8 @@ function itemLines(r: Result, head: string): string[] {
   return out;
 }
 
-export function renderTerminal(report: Report): string {
+// width: 터미널 너비. 주면 단어 경계에서 직접 줄을 나눈다 (wrap.ts). 파일·파이프 출력이면 주지 않는다.
+export function renderTerminal(report: Report, width?: number): string {
   const { score } = report;
   const blockedNote = score.blockers.length > 0 ? ` (치명 항목 ${score.blockers.length}개 실패)` : "";
   const lines = [
@@ -115,5 +117,6 @@ export function renderTerminal(report: Report): string {
   const unverifiedIds = report.knowledge.unverified;
   if (unverifiedIds.length > 0) lines.push("", `  조문 미확인 의무 ${unverifiedIds.length}개: ${unverifiedIds.join(", ")}`);
   lines.push("", `  ※ ${report.disclaimer}`, "");
-  return lines.join("\n");
+  const text = lines.join("\n");
+  return width ? wrapText(text, width) : text;
 }

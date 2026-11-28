@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summarize } from "../score/index.js";
 import type { Report, Result } from "../types.js";
 import { renderTerminal } from "./terminal.js";
+import { displayWidth } from "./wrap.js";
 
 const result = (over: Partial<Result>): Result => ({
   id: "privacy/policy-page", category: "privacy", check: "auto", status: "fail", score: 0,
@@ -105,6 +106,12 @@ describe("renderTerminal", () => {
     expect(out).toContain("새로 만들 처리방침에 포함할 항목:\n       - 분석 도구: Google Analytics 4");
     expect(out).toContain("privacy/cookie-consent — 해당 없음: 상위 의무가 통과하면 평가합니다.");
     expect(out).toContain("설정으로 지정됨(미검증): https://x.notion.site/t");
+  });
+
+  it("너비를 주면 단어 경계에서 나눠 공백이 사라지지 않는다 (재현: '곳에있습니다', '아니고법적')", () => {
+    const out = renderTerminal(report([result({ message: "API 키·비밀값이 노출될 수 있는 곳에 있습니다." })]), 40);
+    expect(out).not.toMatch(/곳에있습니다|아니고법적/);
+    for (const l of out.split("\n")) expect(displayWidth(l)).toBeLessThanOrEqual(40);
   });
 
   it("사용자 메시지에 금지 표현이 없다", () => {

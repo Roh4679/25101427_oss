@@ -15,4 +15,4 @@ const root = prepareFixture(join(import.meta.dirname, "../../fixtures/intentiona
 const { report, warnings } = scan(root, {}, { network: false, region: "kr" });
 for (const w of warnings) process.stderr.write(`경고: ${w}\n`);
 process.stderr.write(`준비한 폴더: ${root}\n`);
-process.stdout.write(flag === "--json" ? renderJson(report) : renderTerminal(report));
+process.stdout.write(flag === "--json" ? renderJson(report) : renderTerminal(report, process.stdout.isTTY ? process.stdout.columns : undefined));

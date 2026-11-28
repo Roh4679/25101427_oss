@@ -56,7 +56,9 @@ async function runScan(dirArg: string | undefined, flags: ScanFlags): Promise<nu
 
   for (const w of warnings) process.stderr.write(`경고: ${w}
 `);
-  const text = flags.format === "json" ? renderJson(report) : renderTerminal(report);
+  // 터미널에 바로 출력할 때만 너비에 맞춰 줄을 나눈다 (긴 줄을 터미널이 접으면 공백이 사라져 보인다)
+  const width = !flags.output && process.stdout.isTTY ? process.stdout.columns : undefined;
+  const text = flags.format === "json" ? renderJson(report) : renderTerminal(report, width);
   if (flags.output) writeFileSync(flags.output, text);
   else process.stdout.write(text);
   return exitCodeOf(report.score.verdict);
