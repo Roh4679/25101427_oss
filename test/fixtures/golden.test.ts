@@ -11,7 +11,7 @@ const expectedSchema = z
     fixture: z.string(),
     options: z.object({ mode: z.enum(["static", "live"]), network: z.boolean(), region: z.enum(["kr", "global"]) }),
     results: z.record(z.string(), z.enum(["pass", "partial", "needs_review", "fail", "na"])),
-    verdict: z.enum(["ready", "ready_with_fixes", "needs_work", "blocked"]),
+    verdict: z.enum(["ready", "ready_with_fixes", "needs_work", "blocked", "reference"]),
     blockers: z.array(z.string()).optional(),
     score: z.number().int().optional(),
   })

@@ -4,11 +4,11 @@ export const FACT_KEYS = new Set([
   // 1. 프로젝트
   "scan_mode", "region", "framework", "dependencies",
   "uses_supabase", "uses_firebase", "uses_openai", "uses_anthropic", "uses_vercel",
-  "overseas_services", "payment_sdks", "dependency_audit",
+  "overseas_services", "payment_sdks", "unsupported_platforms", "dependency_audit",
   // 2. 페이지
   "pages", "footer_links", "footer_text",
   // 3. 개인정보
-  "personal_forms", "collects_personal_info", "analytics_scripts", "external_embeds",
+  "personal_forms", "collects_personal_info", "auth_signals", "analytics_scripts", "external_embeds",
   // 4. 콘텐츠·UX
   "visible_text", "all_text", "buttons", "review_components", "hardcoded_reviews",
   // 5. 접근성

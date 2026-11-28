@@ -1,0 +1,12 @@
+{
+  "name": "expo-app",
+  "private": true,
+  "main": "expo/AppEntry.js",
+  "scripts": { "start": "expo start" },
+  "dependencies": {
+    "@react-native-firebase/auth": "^21.0.0",
+    "expo": "^52.0.0",
+    "react": "^18.3.0",
+    "react-native": "^0.76.0"
+  }
+}

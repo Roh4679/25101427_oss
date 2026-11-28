@@ -9,8 +9,9 @@ import { loadLabels, type Labels } from "./knowledge/labels.js";
 import { loadServices, type EnvNames, type Service } from "./knowledge/services.js";
 import { collectFiles } from "./scanner/files.js";
 import { projectDetector, readPackageJson } from "./scanner/project.js";
-import { paymentsDetector, servicesDetector } from "./scanner/services.js";
+import { paymentsDetector, platformsDetector, servicesDetector } from "./scanner/services.js";
 import { contentDetector } from "./rules/static/content.js";
+import { authDetector } from "./rules/static/auth.js";
 import type { AuditResult } from "./adapters/osv.js";
 import { routesDetector } from "./scanner/routes/index.js";
 import { formsDetector } from "./rules/static/forms.js";
@@ -42,17 +43,21 @@ export interface Knowledge {
   obligations: Obligation[];
   services: Service[];
   payments: Service[];
+  unsupported: (Service & { kind: string })[];
+  auth: Service[];
   envNames: EnvNames;
   trackingCookies: string[];
   labels: Labels;
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, payments, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, unsupported, auth, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
     payments,
+    unsupported,
+    auth,
     envNames: env_names,
     trackingCookies: tracking_cookies,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
@@ -96,7 +101,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   ];
 
   const detectors = [
-    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
+    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector, scriptsDetector, imagesDetector,
     secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, patternsDetector,
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
@@ -114,6 +119,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const { results, warnings } = buildResults(kb.obligations, evals, config, mode);
   for (const p of live?.pages ?? []) for (const e of p.errors ?? []) warnings.push(`렌더링 검사(${e.check})를 실행하지 못했습니다: ${p.url} (${e.message}). 그 항목은 확인 필요로 표시합니다.`);
 
+  const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
   const report: Report = {
     schemaVersion: 1,
     tool: { name: "vibe-signoff", version: TOOL_VERSION },
@@ -125,7 +131,8 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
       region: options.region,
       ...(audit ? { osv: { queried: audit.queried } } : {}),
     },
-    score: summarize(results),
+    score: summarize(results, unsupported.length > 0),
+    ...(unsupported.length > 0 ? { unsupported } : {}),
     results,
     knowledge: { unverified: unverifiedArticles(results) },
     disclaimer: DISCLAIMER,

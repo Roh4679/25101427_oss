@@ -49,7 +49,7 @@ interface PageRoute {
 |---|---|---|---|---|
 | `scan_mode` | `"static" \| "live"` | scanner | `--live` 사용 여부 | 2 |
 | `region` | `"kr" \| "global"` | scanner | `--region` (또는 설정 파일 `region`) 값 | 6 |
-| `framework` | `"next-app" \| "next-pages" \| "react-router" \| "static-html" \| "unknown"` | scanner | 주 라우팅 방식. 우선순위 next-app > next-pages > react-router > static-html | 2 |
+| `framework` | `"next-app" \| "next-pages" \| "react-router" \| "vite" \| "static-html" \| "unknown"` | scanner | 주 라우팅 방식. 우선순위 next-app > next-pages > react-router > vite > static-html. 의존성은 `dependencies`와 `devDependencies`를 모두 본다 (vite는 보통 devDependencies) | 2 |
 | `dependencies` | `string[]` | scanner | package.json의 dependencies + devDependencies 이름 | 2 |
 | `uses_supabase` | `boolean` | scanner | `@supabase/*` 의존성 또는 `supabase/` 폴더 | 2 |
 | `uses_firebase` | `boolean` | scanner | `firebase`, `firebase-admin` 의존성 또는 `firebase.json` | 2 |
@@ -57,6 +57,7 @@ interface PageRoute {
 | `uses_anthropic` | `boolean` | scanner | `@anthropic-ai/sdk` 의존성 또는 `api.anthropic.com` 호출 | 2 |
 | `uses_vercel` | `boolean` | scanner | `vercel.json` 또는 `@vercel/*` 의존성 | 2 |
 | `overseas_services` | `string[]` | scanner | `knowledge/kr/services.yaml`의 대응표(패키지·호출 호스트·설정 파일 → 서비스 표시 이름)와 맞는 서비스, 대응표 순서. 대응표는 코드에 두지 않는다 | 3 |
+| `unsupported_platforms` | `{ name: string; kind: string } & Loc[]` | scanner | `services.yaml` `unsupported`(React Native, Expo, Flutter, Electron 등)와 맞는 유형. 있으면 판정은 참고용 (cli.md 4장) | 7 |
 | `payment_sdks` | `{ name: string } & Loc[]` | scanner | `knowledge/kr/services.yaml` `payments`의 패키지(의존성)·SDK 스크립트 주소와 맞는 결제 서비스. 위치는 `package.json` 줄 또는 스크립트가 있는 줄 | 7 |
 | `dependency_audit` | `{ name: string; version: string; vulns: string[] }[]` | adapters/osv | OSV로 조회한 패키지 **전부** (취약점이 없으면 `vulns: []`, 있으면 OSV id 목록). `package-lock.json`의 공개 레지스트리(`registry.npmjs.org`) 패키지만 조회한다. `--no-network`이거나 lock 파일이 없거나 조회에 실패하면 **Fact를 만들지 않는다** (N/A). 등록 시기·다운로드 수(지어낸 패키지 탐지)는 다음 단계 | 7 |
 
@@ -72,6 +73,7 @@ interface PageRoute {
 - **next-app**: `app/**/page.{tsx,jsx,ts,js}`. `(group)` 폴더는 주소에서 뺀다. `_` 로 시작하는 폴더, `@slot` 폴더는 제외.
 - **next-pages**: `pages/**/*.{tsx,jsx,ts,js}`. `_app`, `_document`, `api/` 제외. `index`는 상위 경로.
 - **static-html**: 루트와 `public/`의 `*.html`. `index.html` → `/`, 그 외 `/<이름>.html`.
+- **vite** (`vite` 의존성): react-router가 있으면 react-router 해석기를 쓴다. 없으면 단일 페이지 앱으로 보고 `/`(index.html)의 본문에 `src/`의 화면 텍스트를 더한다. 멀티 페이지: `vite.config`의 `build.rollupOptions.input`에 적은 `.html`과 하위 폴더의 `index.html`(`sub/index.html` → `/sub/`)도 페이지다.
 - **react-router** (7단계, `source: "code-route"`): `react-router`·`react-router-dom`을 import하는 파일의 `<Route path>` JSX와 `{ path: "...", element: <X /> }` 객체. 페이지 파일은 `element` 컴포넌트의 import 경로로 찾는다. 상대 경로(`privacy`)는 `/privacy`로, `*`는 제외. 중첩 라우트의 부모 경로는 합치지 않는다.
 - 공통 제외: `node_modules`, `.git`, `.next`, `dist`, `build`, `coverage`.
 
@@ -80,6 +82,7 @@ interface PageRoute {
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
 | `personal_forms` | `PersonalForm[]` | `forms` | 개인정보 필드가 하나 이상 있는 폼 | 4 |
+| `auth_signals` | `{ kind: "library" \| "call" \| "screen"; name: string } & Loc[]` | `auth` | 로그인·가입 신호: 인증 라이브러리(`services.yaml` `auth`: NextAuth, Clerk, Supabase Auth 도우미, Firebase Auth(RN) 등), 로그인·가입 호출(`supabase.auth.signInWith*`, `signInWithEmailAndPassword` 등), `Login`·`SignUp` 이름의 화면 컴포넌트·파일. 폼을 못 찾아도 개인정보 의무를 확인 필요로 보기 위한 신호 | 7 |
 | `collects_personal_info` | `boolean` | `forms` | `personal_forms`가 비어 있지 않거나, 회원가입 API 호출(`supabase.auth.signUp`, `createUserWithEmailAndPassword`)이 있음 | 4 |
 | `analytics_scripts` | `{ vendor: string } & Loc[]` | `scripts` | `ga4`, `gtm`, `meta_pixel`, `mixpanel`, `kakao_pixel`, `naver_analytics` 등 | 4 |
 | `external_embeds` | `{ domain: string; tag: "iframe" \| "script" } & Loc[]` | `scripts` | 외부 도메인 iframe·script. 분석 툴로 이미 분류된 것은 제외 | 4 |

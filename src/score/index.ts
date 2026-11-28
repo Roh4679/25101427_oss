@@ -35,16 +35,20 @@ export function verdictOf(total: number, blocked: boolean): Verdict {
   return "needs_work";
 }
 
-export function summarize(results: Result[]): ScoreSummary {
+// reference: 지원 범위 밖 유형이면 배포 가능·차단 판정을 내지 않는다 ("참고용", cli.md 4장)
+export function summarize(results: Result[], reference = false): ScoreSummary {
   const blockers = results.filter((r) => r.grade === "critical" && r.status === "fail").map((r) => r.id);
   const raw = weightedFloor(results) ?? 100;
   const total = blockers.length > 0 ? Math.min(raw, BLOCKED_CAP) : raw;
   const categories = Object.fromEntries(
     CATEGORIES.map((c) => [c, weightedFloor(results.filter((r) => r.category === c))]),
   ) as Record<Category, number | null>;
+  if (reference) return { total: raw, verdict: "reference", blockers: [], categories };
   return { total, verdict: verdictOf(total, blockers.length > 0), blockers, categories };
 }
 
-export function exitCodeOf(verdict: Verdict): 0 | 1 {
+// 0: 배포 가능·보완 후 권장 / 1: 보완 필요·차단 / 3: 참고용 (지원 범위 밖, 판정 없음). 2는 실행 오류 (cli.ts)
+export function exitCodeOf(verdict: Verdict): 0 | 1 | 3 {
+  if (verdict === "reference") return 3;
   return verdict === "ready" || verdict === "ready_with_fixes" ? 0 : 1;
 }

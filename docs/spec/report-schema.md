@@ -17,12 +17,13 @@ interface Report {
     categories: Record<Category, number | null>;  // 적용 항목이 없으면 null
   };
   results: Result[];               // 지식 베이스 순서대로, N/A 포함
+  unsupported?: { name: string; kind: string }[];  // 지원 범위 밖 유형 (있으면 verdict = "reference")
   checklist?: ChecklistAnswer[];   // checklist 명령 결과가 있으면 첨부
   knowledge: { unverified: string[] };  // 적용된 의무 중 조문 미확인(article = TODO-확인필요)인 id (evidence-dsl.md 9장)
   disclaimer: string;
 }
 
-type Verdict = "ready" | "ready_with_fixes" | "needs_work" | "blocked";
+type Verdict = "ready" | "ready_with_fixes" | "needs_work" | "blocked" | "reference";  // reference: 지원 범위 밖, 판정 없음
 type Category = "security" | "privacy" | "commerce" | "advertising" | "accessibility" | "ux";
 type Status = "pass" | "partial" | "needs_review" | "fail" | "na";
 
@@ -81,6 +82,7 @@ interface Finding {
 | `ready_with_fixes` | ⚠️ 보완 후 배포 권장 |
 | `needs_work` | ❌ 보완 필요 |
 | `blocked` | ⛔ 배포 차단 |
+| `reference` | ℹ️ 참고용 (판정 없음) |
 | `pass` / `partial` / `needs_review` / `fail` / `na` | 통과 / 부분 통과 / 확인 필요 / 실패 / 해당 없음 |
 ### 영역 (`category` ↔ 리포트 영역명)
 

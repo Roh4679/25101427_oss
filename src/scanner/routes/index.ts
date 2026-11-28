@@ -35,9 +35,12 @@ export function routesDetector(config: Config = {}, live: PageRoute[] = [], live
 
       // 정적 라우트: 페이지 파일의 제목(<h1>·<title>)과 본문 텍스트를 채운다
       const routes = [...fileRoutes(ctx.files, deps), ...codeRoutes(ctx.files).filter((c) => !fileRoutes(ctx.files, deps).some((r) => samePath(r.path, c.path)))];
+      // Vite + react-router 없음 = 단일 페이지 앱: "/"(index.html)의 본문에 src/ 화면 텍스트를 더한다
+      const spaSingle = deps.includes("vite") && !deps.some((d) => d === "react-router" || d === "react-router-dom");
+      const appTexts = spaSingle ? ctx.files.filter((f) => f.path.startsWith("src/")).flatMap(extractTexts) : [];
       const pages: PageRoute[] = routes.map((r) => {
         const f = byPath.get(r.file!)!;
-        const pieces = extractTexts(f);
+        const pieces = [...extractTexts(f), ...(spaSingle && r.path === "/" ? appTexts : [])];
         const h1 = f.content?.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>|<title\b[^>]*>([\s\S]*?)<\/title>/);
         const title = h1 ? visibleText(h1[1] ?? h1[2] ?? "") : undefined;
         return { ...r, ...(title ? { title } : {}), ...(pieces.length > 0 ? { text: pieces.map((p) => p.text).join("\n") } : {}) };

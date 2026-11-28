@@ -27,7 +27,7 @@ const NEXT_APP_PAGE = /^(src\/)?app\/(.*\/)?page\.(tsx|jsx|ts|js)$/;
 const NEXT_PAGES = /^(src\/)?pages\/.+\.(tsx|jsx|ts|js)$/;
 const STATIC_HTML = /^(public\/)?[^/]+\.html$/;
 
-type Framework = "next-app" | "next-pages" | "react-router" | "static-html" | "unknown";
+type Framework = "next-app" | "next-pages" | "react-router" | "vite" | "static-html" | "unknown";
 
 export function detectFramework(files: SourceFile[], deps: string[]): Framework {
   const has = (re: RegExp) => files.some((f) => re.test(f.path));
@@ -35,6 +35,8 @@ export function detectFramework(files: SourceFile[], deps: string[]): Framework 
   if (next && has(NEXT_APP_PAGE)) return "next-app";
   if (next && has(NEXT_PAGES)) return "next-pages";
   if (deps.includes("react-router") || deps.includes("react-router-dom")) return "react-router";
+  // vite는 보통 devDependencies에 있다 (deps는 dependencies + devDependencies)
+  if (deps.includes("vite")) return "vite";
   if (has(STATIC_HTML)) return "static-html";
   return "unknown";
 }

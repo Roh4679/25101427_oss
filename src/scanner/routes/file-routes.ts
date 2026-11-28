@@ -34,8 +34,30 @@ export function staticHtmlRoute(file: string): PageRoute | undefined {
   return route(m[1] === "index" ? "/" : `/${m[1]}.html`, file);
 }
 
+// Vite 멀티 페이지: vite.config의 build.rollupOptions.input에 적은 html, 하위 폴더 index.html
+// sub/index.html → /sub/, about.html → /about.html
+export function viteHtmlRoute(file: string, inputs: Set<string>): PageRoute | undefined {
+  if (!/\.html$/.test(file) || file.startsWith("public/")) return undefined;
+  if (!inputs.has(file) && !/(?:^|\/)index\.html$/.test(file)) return undefined;
+  const path = file === "index.html" ? "/" : file.endsWith("/index.html") ? `/${file.slice(0, -"index.html".length)}` : `/${file}`;
+  return route(path, file);
+}
+
+// vite.config.(js|ts|mjs|cjs)의 build.rollupOptions.input에 나오는 .html 경로
+export function viteInputs(files: SourceFile[]): Set<string> {
+  const cfg = files.find((f) => /^vite\.config\.(?:js|ts|mjs|cjs|mts)$/.test(f.path))?.content ?? "";
+  const i = cfg.indexOf("input");
+  const region = i < 0 ? "" : cfg.slice(i, i + 2000);
+  return new Set([...region.matchAll(/["'`]\.?\/?([^"'`]+\.html)["'`]/g)].map((m) => m[1]!));
+}
+
 export function fileRoutes(files: SourceFile[], deps: string[]): PageRoute[] {
   const next = deps.includes("next");
-  const resolvers = [...(next ? [nextAppRoute, nextPagesRoute] : []), staticHtmlRoute];
-  return files.flatMap((f) => resolvers.map((r) => r(f.path)).filter((r): r is PageRoute => r !== undefined));
+  const resolvers: ((f: string) => PageRoute | undefined)[] = [...(next ? [nextAppRoute, nextPagesRoute] : []), staticHtmlRoute];
+  if (deps.includes("vite")) {
+    const inputs = viteInputs(files);
+    resolvers.push((f) => viteHtmlRoute(f, inputs));
+  }
+  const out = files.flatMap((f) => resolvers.map((r) => r(f.path)).filter((r): r is PageRoute => r !== undefined));
+  return out.filter((r, i) => out.findIndex((x) => x.path === r.path) === i);
 }

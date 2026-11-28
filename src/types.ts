@@ -42,7 +42,7 @@ export interface Detector {
 
 export type Category = "security" | "privacy" | "commerce" | "advertising" | "accessibility" | "ux";
 export type Status = "pass" | "partial" | "needs_review" | "fail" | "na";
-export type Verdict = "ready" | "ready_with_fixes" | "needs_work" | "blocked";
+export type Verdict = "ready" | "ready_with_fixes" | "needs_work" | "blocked" | "reference";
 export type Grade = "critical" | "high" | "medium" | "low";
 export type Factors = { L: number; I: number; P: number };
 
@@ -98,6 +98,7 @@ export interface Report {
   options: { mode: "static" | "live"; liveUrl?: string; livePages?: number; network: boolean; region: "kr" | "global"; osv?: { queried: number } };
   score: ScoreSummary;
   results: Result[];
+  unsupported?: { name: string; kind: string }[]; // 지원 범위 밖 유형 (있으면 판정은 참고용)
   knowledge: { unverified: string[] }; // 적용된 의무 중 조문 미확인 id
   disclaimer: string;
 }

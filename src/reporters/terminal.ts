@@ -7,6 +7,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   ready_with_fixes: "⚠️ 보완 후 배포 권장",
   needs_work: "❌ 보완 필요",
   blocked: "⛔ 배포 차단",
+  reference: "ℹ️ 참고용 (판정 없음)",
 };
 
 export const STATUS_LABEL: Record<Status, string> = {
@@ -54,7 +55,7 @@ function searched(findings: Finding[]): string {
   return `라우트 ${s.routes}개, ${footer}, 화면 텍스트 ${s.texts}곳`;
 }
 
-function itemLines(r: Result, head: string): string[] {
+function itemLines(r: Result, head: string, webFixes = true): string[] {
   const out = [`${head}[${GRADE_LABEL[r.grade]}] ${r.id}${r.message ? ` — ${r.message}` : ""}`];
   const indent = " ".repeat(head.length);
   const where = locations(r.findings);
@@ -62,7 +63,7 @@ function itemLines(r: Result, head: string): string[] {
   if (r.status !== "fail") out.push(`${indent}상태: ${STATUS_LABEL[r.status]}`);
   if (where) out.push(`${indent}위치: ${where}`);
   if (scope) out.push(`${indent}찾아본 곳: ${scope}`);
-  if (r.fix) out.push(`${indent}해결: ${r.fix}`);
+  if (r.fix && webFixes) out.push(`${indent}해결: ${r.fix}`);
   const todo = r.findings.flatMap((f) => f.policyTodo ?? []);
   if (todo.length > 0) {
     out.push(`${indent}새로 만들 처리방침에 포함할 항목:`);
@@ -79,9 +80,18 @@ function itemLines(r: Result, head: string): string[] {
 export function renderTerminal(report: Report, width?: number): string {
   const { score } = report;
   const blockedNote = score.blockers.length > 0 ? ` (치명 항목 ${score.blockers.length}개 실패)` : "";
+  const unsupported = report.unsupported ?? [];
   const lines = [
     `vibe-signoff ${report.tool.version} 검사 결과 — ${report.project.name} (${report.project.framework})`,
     "",
+    ...(unsupported.length > 0
+      ? [
+          `  ⚠️ 지원 범위 밖: ${[...new Set(unsupported.map((u) => u.kind))].join(", ")} (${unsupported.map((u) => u.name).join(", ")})`,
+          "     vibe-signoff는 웹 서비스 기준으로 검사합니다. 아래 점수와 항목은 참고용이며 배포 가능·차단 판정을 내리지 않습니다.",
+          "     웹 기준 해결 방법(예: 이미지 alt)은 이 유형에 맞지 않을 수 있어 표시하지 않습니다.",
+          "",
+        ]
+      : []),
     `  종합 점수   ${score.total} / 100   ${VERDICT_LABEL[score.verdict]}${blockedNote}`,
     "",
     "  영역별",
@@ -94,7 +104,7 @@ export function renderTerminal(report: Report, width?: number): string {
   const blockers = report.results.filter((r) => score.blockers.includes(r.id));
   if (blockers.length > 0) {
     lines.push("", "  ⛔ 먼저 고칠 것");
-    blockers.forEach((r, i) => lines.push(...itemLines(r, `  ${i + 1}. `)));
+    blockers.forEach((r, i) => lines.push(...itemLines(r, `  ${i + 1}. `, unsupported.length === 0)));
   }
 
   // 나머지: 가중치가 큰 것부터 (같으면 지식 베이스 순서, sort는 안정 정렬)
@@ -103,7 +113,7 @@ export function renderTerminal(report: Report, width?: number): string {
     .sort((a, b) => b.weight - a.weight);
   if (open.length > 0) {
     lines.push("", "  확인할 항목");
-    for (const r of open) lines.push(...itemLines(r, "  - "));
+    for (const r of open) lines.push(...itemLines(r, "  - ", unsupported.length === 0));
   }
 
   const waiting = report.results.filter((r) => r.naReason === "dependency");

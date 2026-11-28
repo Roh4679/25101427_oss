@@ -7,7 +7,7 @@ import { CODE_FILE, readPackageJson } from "./project.js";
 const packageMatches = (pattern: string, dep: string) => (pattern.endsWith("*") ? dep.startsWith(pattern.slice(0, -1)) : dep === pattern);
 const hostNeedle = (host: string) => (host.startsWith("*.") ? host.slice(1) : host);
 
-function usedServices(table: Service[], ctx: Parameters<Detector["detect"]>[0]): { service: Service; at: Loc }[] {
+export function usedServices(table: Service[], ctx: Parameters<Detector["detect"]>[0]): { service: Service; at: Loc }[] {
   const pkg = readPackageJson(ctx.files);
   const deps = [...Object.keys(pkg?.dependencies ?? {}), ...Object.keys(pkg?.devDependencies ?? {})];
   const code = ctx.files.filter((f) => CODE_FILE.test(f.path) && f.content !== undefined);
@@ -33,6 +33,16 @@ export function paymentsDetector(table: Service[]): Detector {
   return {
     id: "payments",
     detect: (ctx) => [{ key: "payment_sdks", value: usedServices(table, ctx).map(({ service, at }) => ({ name: service.name, ...at })) }],
+  };
+}
+
+// 지원 범위 밖 유형: unsupported_platforms (facts.md 1장)
+export function platformsDetector(table: (Service & { kind: string })[]): Detector {
+  return {
+    id: "platforms",
+    detect: (ctx) => [
+      { key: "unsupported_platforms", value: usedServices(table, ctx).map(({ service, at }) => ({ name: service.name, kind: (service as unknown as { kind: string }).kind, ...at })) },
+    ],
   };
 }
 

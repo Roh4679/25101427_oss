@@ -15,7 +15,7 @@ describe("fixture 프로젝트 감지", () => {
     ["clean-app", "next-app", { uses_supabase: true, uses_openai: false }],
     ["signup-app", "next-pages", { uses_supabase: false }],
     ["consent-label-app", "next-app", { uses_supabase: false }],
-    ["leaky-keys-app", "static-html", { uses_openai: true }],
+    ["leaky-keys-app", "vite", { uses_openai: true }], // Vite + 바닐라 JS (vite는 devDependencies)
   ])("%s → %s", (name, framework, extra) => {
     expect(facts(name)).toMatchObject({ framework, ...extra });
   });

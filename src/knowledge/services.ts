@@ -4,13 +4,19 @@ import { z } from "zod";
 import { KnowledgeError } from "./loader.js";
 
 // 서비스 대응표 knowledge/kr/services.yaml (docs/spec/evidence-dsl.md 6장)
+const serviceShape = {
+  name: z.string().min(1),
+  packages: z.array(z.string().min(1)).optional(),
+  hosts: z.array(z.string().min(1)).optional(),
+  files: z.array(z.string().min(1)).optional(),
+};
+const hasMatcher = (s: { packages?: string[]; hosts?: string[]; files?: string[] }) => (s.packages?.length ?? 0) + (s.hosts?.length ?? 0) + (s.files?.length ?? 0) > 0;
+const unsupportedSchema = z
+  .object({ ...serviceShape, kind: z.string().min(1) })
+  .strict()
+  .refine(hasMatcher, { message: "packages·hosts·files 중 하나 이상이 필요합니다" });
 const serviceSchema = z
-  .object({
-    name: z.string().min(1),
-    packages: z.array(z.string().min(1)).optional(),
-    hosts: z.array(z.string().min(1)).optional(),
-    files: z.array(z.string().min(1)).optional(),
-  })
+  .object(serviceShape)
   .strict()
   .refine((s) => (s.packages?.length ?? 0) + (s.hosts?.length ?? 0) + (s.files?.length ?? 0) > 0, {
     message: "packages·hosts·files 중 하나 이상이 필요합니다",
@@ -23,6 +29,10 @@ const fileSchema = z
     services: z.array(serviceSchema),
     // 결제 SDK (payment_sdks). 형식은 services와 같다 (packages·hosts·files)
     payments: z.array(serviceSchema),
+    // 지원 범위 밖 유형: kind는 리포트에 보이는 분류 (예: 모바일 앱)
+    unsupported: z.array(unsupportedSchema),
+    // 인증 라이브러리 (auth_signals)
+    auth: z.array(serviceSchema),
     // 환경 변수 이름 (클라이언트 접두사 NEXT_PUBLIC_·VITE_ 등을 뗀 뒤 비교)
     env_names: z
       .object({

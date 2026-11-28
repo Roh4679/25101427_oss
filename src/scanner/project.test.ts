@@ -26,6 +26,11 @@ describe("detectFramework", () => {
   it("react-router-dom → react-router", () => {
     expect(detectFramework([{ path: "index.html" }], ["react-router-dom"])).toBe("react-router");
   });
+  it("재현(trip_help_web): vite가 devDependencies에만 있어도 vite, react-router가 있으면 react-router", () => {
+    const f = facts([pkg({ react: "18", "react-dom": "18" }, { vite: "5" }), { path: "index.html", content: "<div id=root></div>" }]);
+    expect(f.framework).toBe("vite");
+    expect(detectFramework([{ path: "index.html" }], ["vite", "react-router-dom"])).toBe("react-router");
+  });
   it("루트·public의 html → static-html, 하위 폴더 html은 아님", () => {
     expect(detectFramework([{ path: "public/index.html" }], [])).toBe("static-html");
     expect(detectFramework([{ path: "docs/a.html" }], [])).toBe("unknown");

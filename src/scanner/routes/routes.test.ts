@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PageRoute, SourceFile } from "../../types.js";
+
+const file = (path: string, content: string): SourceFile => ({ path, content });
 import { nextAppRoute, nextPagesRoute, staticHtmlRoute } from "./file-routes.js";
 import { readFooters } from "./footer.js";
 import { routesDetector } from "./index.js";
@@ -47,6 +49,20 @@ describe("파일 라우트", () => {
     const page = pagesOf([NEXT_PKG, { path: "app/privacy/page.tsx", content: "export default () => <main><h1>개인정보 처리방침</h1><p>처리 목적</p></main>;" }])[0]!;
     expect(page).toMatchObject({ path: "/privacy", title: "개인정보 처리방침" });
     expect(page.text).toContain("처리 목적");
+  });
+});
+
+describe("Vite", () => {
+  const VITE = (deps: Record<string, string> = {}) => file("package.json", JSON.stringify({ dependencies: { react: "18", ...deps }, devDependencies: { vite: "5" } }));
+  it("react-router 없음 → 단일 페이지 '/' 하나, 본문에 src/ 화면 텍스트", () => {
+    const pages = pagesOf([VITE(), file("index.html", "<div id=root></div>"), file("src/App.jsx", "export default () => <main><h1>여행 도우미</h1><p>청약철회 안내</p></main>;")]);
+    expect(pages.map((p) => p.path)).toEqual(["/"]);
+    expect(pages[0]!.text).toContain("청약철회 안내");
+  });
+  it("멀티 페이지: rollupOptions.input의 html과 하위 폴더 index.html", () => {
+    const cfg = file("vite.config.js", `export default { build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), about: resolve(__dirname, "about.html") } } } };`);
+    const pages = pagesOf([VITE(), cfg, file("index.html", ""), file("about.html", ""), file("guide/index.html", ""), file("dist/x.html", "")]);
+    expect(pages.map((p) => p.path).sort()).toEqual(["/", "/about.html", "/guide/"]);
   });
 });
 
