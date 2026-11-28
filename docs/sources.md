@@ -42,8 +42,8 @@ GPL 계열은 없다. 기본 설치(런타임)에 함께 설치되는 패키지�
 
 | 이름 | 라이선스 | 무엇을 참고했나 | 어디에 썼나 | 도입 커밋 |
 |---|---|---|---|---|
-| SARIF 2.1.0 (OASIS 표준) | OASIS 표준 문서 | 출력 형식 | `docs/spec/report-schema.md` 4장, `src/reporters/sarif.ts` 직접 작성 | `70e6b57` (명세), 8단계 커밋 (구현) |
-| GitHub 코드 스캐닝 SARIF 업로드 (`github/codeql-action/upload-sarif`, REST `code-scanning/sarifs`) | MIT (액션), 공개 문서 | 업로드 방법, `security-severity` 속성 | `docs/examples/github-action.yml`, README 7장 (예제만, 저장소에서 실행하지 않음) | 8단계 커밋 |
+| SARIF 2.1.0 (OASIS 표준) | OASIS 표준 문서 | 출력 형식 | `docs/spec/report-schema.md` 4장, `src/reporters/sarif.ts` 직접 작성 | `70e6b57` (명세), `1cb253c` (구현) |
+| GitHub 코드 스캐닝 SARIF 업로드 (`github/codeql-action/upload-sarif`, REST `code-scanning/sarifs`) | MIT (액션), 공개 문서 | 업로드 방법, `security-severity` 속성 | `docs/examples/github-action.yml`, README 7장 (예제만, 저장소에서 실행하지 않음) | `1cb253c` |
 | Google 태그(gtag.js) 설치 안내 | 공개 설치 안내 | 스니펫 모양 | fixture의 분석 툴 탐지용 최소 스니펫을 직접 작성 (`clean-app/app/layout.tsx`, `signup-app/pages/_app.tsx`) | `70e6b57` |
 | gitleaks 설정 형식 (`[extend]`, `[allowlist]`) | MIT | 설정 파일 키 이름 | 저장소 최상위 `.gitleaks.toml` (fixture 가짜 키 예외) | `1b45d07` |
 | Next.js 라우팅 규칙 (app·pages router 문서) | MIT (문서) | 파일 경로 → 주소 규칙 (`(group)`, `_폴더`, `@slot`, `index`) | `src/scanner/routes/file-routes.ts` | `5b5bdbf` |
