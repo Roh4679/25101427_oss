@@ -23,3 +23,11 @@ analytics_scripts.vendor:        # facts.md analytics_scripts
 env_files_exposed.reason:        # facts.md env_files_exposed
   tracked: (git에 올라가 있음)
   not_ignored: (.gitignore에 없음)
+
+dependency_audit.relation:       # facts.md dependency_audit
+  direct: 직접 의존성
+  indirect: 간접 의존성
+
+dependency_audit.scope:
+  prod: 앱에 포함
+  dev: 개발용(앱 사용자에게 배포되지 않는 개발 도구)

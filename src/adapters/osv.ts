@@ -12,11 +12,44 @@ const TIMEOUT_MS = 20_000;
 export interface PackageRef {
   name: string;
   version: string;
+  // 아래는 lock 파일에서 계산한 정보. OSV에는 보내지 않는다 (요청 본문은 이름·버전·생태계뿐)
+  relation?: "direct" | "indirect"; // package.json에 직접 적은 의존성인지
+  scope?: "prod" | "dev"; // 개발용(devDependencies로만 쓰임)이면 dev
+  via?: string; // 간접 의존성이면 그것을 끌어온 직접 의존성
 }
 
+const deps = z.record(z.string(), z.string()).optional();
 const lockSchema = z.looseObject({
-  packages: z.record(z.string(), z.looseObject({ version: z.string().optional(), resolved: z.string().optional(), link: z.boolean().optional() })).optional(),
+  packages: z
+    .record(
+      z.string(),
+      z.looseObject({
+        version: z.string().optional(),
+        resolved: z.string().optional(),
+        link: z.boolean().optional(),
+        dev: z.boolean().optional(),
+        dependencies: deps,
+        optionalDependencies: deps,
+        devDependencies: deps,
+        peerDependencies: deps,
+      }),
+    )
+    .optional(),
 });
+
+const nameOf = (key: string) => key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+
+// npm 해석 규칙: parent/node_modules/child → 위 폴더로 올라가며 찾고 → 최상위 node_modules/child
+function resolveChild(parent: string, child: string, keys: Set<string>): string | undefined {
+  let base = parent;
+  for (;;) {
+    const k = base ? `${base}/node_modules/${child}` : `node_modules/${child}`;
+    if (keys.has(k)) return k;
+    if (!base) return undefined;
+    const i = base.lastIndexOf("/node_modules/");
+    base = i < 0 ? "" : base.slice(0, i);
+  }
+}
 
 // package-lock.json(v2·v3)에서 npm 공개 레지스트리 패키지만 (file:, git:, workspace, 사내 레지스트리 제외)
 export function lockPackages(files: SourceFile[]): PackageRef[] | undefined {
@@ -29,16 +62,43 @@ export function lockPackages(files: SourceFile[]): PackageRef[] | undefined {
     return undefined;
   }
   if (!parsed.success) return undefined;
+  const all = parsed.data.packages ?? {};
+  const rootPkg = all[""] ?? {};
+  const direct = new Set(Object.keys({ ...rootPkg.dependencies, ...rootPkg.devDependencies, ...rootPkg.optionalDependencies, ...rootPkg.peerDependencies }));
+  const keys = new Set(Object.keys(all));
+
+  // 누가 누구를 끌어오는지 (자식 → 부모들)
+  const parents = new Map<string, string[]>();
+  for (const [key, v] of Object.entries(all)) {
+    for (const child of Object.keys({ ...v.dependencies, ...v.optionalDependencies })) {
+      const c = resolveChild(key, child, keys);
+      if (c) parents.set(c, [...(parents.get(c) ?? []), key]);
+    }
+  }
+  const isDirectKey = (k: string) => k === `node_modules/${nameOf(k)}` && direct.has(nameOf(k));
+  // 위로 올라가며 처음 만나는 직접 의존성
+  const viaOf = (key: string): string | undefined => {
+    const seen = new Set([key]);
+    let frontier = parents.get(key) ?? [];
+    while (frontier.length > 0) {
+      const hit = frontier.find((k) => k !== "" && isDirectKey(k));
+      if (hit) return nameOf(hit);
+      frontier = frontier.flatMap((k) => (seen.has(k) ? [] : (seen.add(k), parents.get(k) ?? [])));
+    }
+    return undefined;
+  };
+
   const seen = new Set<string>();
   const out: PackageRef[] = [];
-  for (const [key, v] of Object.entries(parsed.data.packages ?? {})) {
+  for (const [key, v] of Object.entries(all)) {
     if (!key || v.link || !v.version || !v.resolved?.startsWith("https://registry.npmjs.org/")) continue;
-    const name = key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+    const name = nameOf(key);
     const id = `${name}@${v.version}`;
-    if (!seen.has(id)) {
-      seen.add(id);
-      out.push({ name, version: v.version });
-    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const relation = isDirectKey(key) ? "direct" : "indirect";
+    const via = relation === "indirect" ? viaOf(key) : undefined;
+    out.push({ name, version: v.version, relation, scope: v.dev ? "dev" : "prod", ...(via ? { via } : {}) });
   }
   return out;
 }
@@ -49,7 +109,7 @@ const responseSchema = z.object({
 
 export interface AuditResult {
   queried: number;
-  packages: { name: string; version: string; vulns: string[] }[]; // 조회한 패키지 전부 (취약점 없으면 vulns: [])
+  packages: (PackageRef & { vulns: string[] })[]; // 조회한 패키지 전부 (취약점 없으면 vulns: [])
 }
 
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{

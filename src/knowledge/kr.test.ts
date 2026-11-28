@@ -233,9 +233,20 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       expect(status({ buttons: [{ label: "결제하기" }] })["ux/button-labels"]!.status).toBe("pass");
     });
     it("security/dependencies: 취약점 있음 → 실패(높음, 차단 아님) / 없음 → 통과 / 조회 안 함(--no-network) → N/A", () => {
-      const vuln = { dependency_audit: [{ name: "lodash", version: "4.17.15", vulns: ["GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"] }, { name: "zod", version: "4.6.7", vulns: [] }] };
+      const vuln = {
+        dependency_audit: [
+          { name: "lodash", version: "4.17.15", vulns: ["GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"], relation: "direct", scope: "prod" },
+          { name: "minimatch", version: "10.2.6", vulns: ["GHSA-x"], relation: "indirect", scope: "dev", via: "eslint" },
+          { name: "zod", version: "4.6.7", vulns: [], relation: "direct", scope: "prod" },
+        ],
+      };
       const r = status(vuln)["security/dependencies"]!;
-      expect(r).toMatchObject({ status: "fail", grade: "high", findings: [{ detail: "lodash@4.17.15 (GHSA-29mw-wpgm-hmr9, GHSA-35jh-r3h4-6jhm)" }] });
+      expect(r).toMatchObject({ status: "fail", grade: "high" });
+      expect(r.findings.map((f) => f.detail)).toEqual([
+        "lodash@4.17.15 (GHSA-29mw-wpgm-hmr9, GHSA-35jh-r3h4-6jhm) — 직접 의존성, 앱에 포함",
+        "minimatch@10.2.6 (GHSA-x) — 간접 의존성, 상위 패키지 eslint, 개발용(앱 사용자에게 배포되지 않는 개발 도구)",
+      ]);
+      expect(r.fix).toContain("간접 의존성은 직접 고칠 수 없으니 상위 패키지를 업데이트하거나 npm audit fix");
       expect(status({ dependency_audit: [{ name: "zod", version: "4.6.7", vulns: [] }] })["security/dependencies"]!.status).toBe("pass");
       expect(status({})["security/dependencies"]!.status).toBe("na");
     });

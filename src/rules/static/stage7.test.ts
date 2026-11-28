@@ -81,10 +81,7 @@ describe("OSV (녹화한 응답, 네트워크 없음)", () => {
   );
 
   it("공개 레지스트리 패키지만 (사내 레지스트리·file:·workspace·프로젝트 자신 제외)", () => {
-    expect(lockPackages([lock])).toEqual([
-      { name: "lodash", version: "4.17.15" },
-      { name: "zod", version: "4.6.7" },
-    ]);
+    expect(lockPackages([lock])!.map((p) => `${p.name}@${p.version}`)).toEqual(["lodash@4.17.15", "zod@4.6.7"]);
     expect(lockPackages([])).toBeUndefined();
   });
 
@@ -106,7 +103,37 @@ describe("OSV (녹화한 응답, 네트워크 없음)", () => {
     expect(sent[0]!.body).not.toMatch(/my-secret-project|company|node_modules|file:/);
     expect(out.queried).toBe(2);
     expect(out.packages[0]!.vulns.length).toBeGreaterThan(0); // 녹화 시점의 lodash 4.17.15 취약점
-    expect(out.packages[1]).toEqual({ name: "zod", version: "4.6.7", vulns: [] });
+    expect(out.packages[1]).toEqual({ name: "zod", version: "4.6.7", relation: "indirect", scope: "prod", vulns: [] });
+  });
+
+  it("재현(SleepCoach minimatch): 직접·간접, 개발용, 끌어온 직접 의존성 (OSV에는 보내지 않음)", async () => {
+    const reg = (n: string, v: string) => `https://registry.npmjs.org/${n}/-/${n}-${v}.tgz`;
+    const l = file(
+      "package-lock.json",
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          "": { name: "app", dependencies: { lodash: "^4" }, devDependencies: { eslint: "^10" } },
+          "node_modules/lodash": { version: "4.17.15", resolved: reg("lodash", "4.17.15") },
+          "node_modules/eslint": { version: "10.0.0", resolved: reg("eslint", "10.0.0"), dev: true, dependencies: { "@eslint/config": "1" } },
+          "node_modules/@eslint/config": { version: "1.0.0", resolved: reg("config", "1.0.0"), dev: true, dependencies: { minimatch: "10" } },
+          "node_modules/minimatch": { version: "10.2.6", resolved: reg("minimatch", "10.2.6"), dev: true },
+        },
+      }),
+    );
+    expect(lockPackages([l])).toEqual([
+      { name: "lodash", version: "4.17.15", relation: "direct", scope: "prod" },
+      { name: "eslint", version: "10.0.0", relation: "direct", scope: "dev" },
+      { name: "@eslint/config", version: "1.0.0", relation: "indirect", scope: "dev", via: "eslint" },
+      { name: "minimatch", version: "10.2.6", relation: "indirect", scope: "dev", via: "eslint" },
+    ]);
+    let body = "";
+    await queryOsv(lockPackages([l])!, async (_u, init) => {
+      body = init.body;
+      return { ok: true, status: 200, json: async () => ({ results: [{}, {}, {}, {}] }) };
+    });
+    expect(body).not.toMatch(/relation|scope|via|eslint"\s*}/);
+    expect(Object.keys(JSON.parse(body).queries[0])).toEqual(["package", "version"]);
   });
 
   it("OSV 오류 응답이면 예외 (CLI가 경고로 바꾸고 N/A)", async () => {

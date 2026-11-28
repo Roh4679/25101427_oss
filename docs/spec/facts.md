@@ -59,7 +59,7 @@ interface PageRoute {
 | `overseas_services` | `string[]` | scanner | `knowledge/kr/services.yaml`의 대응표(패키지·호출 호스트·설정 파일 → 서비스 표시 이름)와 맞는 서비스, 대응표 순서. 대응표는 코드에 두지 않는다 | 3 |
 | `unsupported_platforms` | `{ name: string; kind: string } & Loc[]` | scanner | `services.yaml` `unsupported`(React Native, Expo, Flutter, Electron 등)와 맞는 유형. 있으면 판정은 참고용 (cli.md 4장) | 7 |
 | `payment_sdks` | `{ name: string } & Loc[]` | scanner | `knowledge/kr/services.yaml` `payments`의 패키지(의존성)·SDK 스크립트 주소와 맞는 결제 서비스. 위치는 `package.json` 줄 또는 스크립트가 있는 줄 | 7 |
-| `dependency_audit` | `{ name: string; version: string; vulns: string[] }[]` | adapters/osv | OSV로 조회한 패키지 **전부** (취약점이 없으면 `vulns: []`, 있으면 OSV id 목록). `package-lock.json`의 공개 레지스트리(`registry.npmjs.org`) 패키지만 조회한다. `--no-network`이거나 lock 파일이 없거나 조회에 실패하면 **Fact를 만들지 않는다** (N/A). 등록 시기·다운로드 수(지어낸 패키지 탐지)는 다음 단계 | 7 |
+| `dependency_audit` | `{ name: string; version: string; vulns: string[]; relation: "direct" \| "indirect"; scope: "prod" \| "dev"; via?: string }[]` | adapters/osv | OSV로 조회한 패키지 **전부** (취약점이 없으면 `vulns: []`, 있으면 OSV id 목록). `package-lock.json`의 공개 레지스트리(`registry.npmjs.org`) 패키지만 조회한다. `relation`·`scope`·`via`는 lock 파일에서 계산하며 OSV에는 보내지 않는다 (`via`: 간접 의존성을 끌어온 직접 의존성). `--no-network`이거나 lock 파일이 없거나 조회에 실패하면 **Fact를 만들지 않는다** (N/A). 등록 시기·다운로드 수(지어낸 패키지 탐지)는 다음 단계 | 7 |
 
 ## 2. 페이지 (src/scanner/routes)
 

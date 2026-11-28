@@ -84,8 +84,14 @@
   trigger: dependency_audit
   evidence:
     - none: { fact: dependency_audit, field: vulns }
-      show: ["{name}@{version} ({vulns})"]
+      # 직접·간접(끌어온 직접 의존성), 개발용 여부를 함께 (판정은 같다)
+      show:
+        - "{name}@{version} ({vulns}) — {relation}, 상위 패키지 {via}, {scope}"
+        - "{name}@{version} ({vulns}) — {relation}, {scope}"
+        - "{name}@{version} ({vulns})"
   message: 알려진 취약점이 있는 패키지 버전을 쓰고 있습니다 (OSV).
   fix: >-
-    npm audit fix 또는 npm install <패키지>@latest로 취약점이 고쳐진 버전으로 올리세요.
+    직접 의존성은 npm install <패키지>@latest로 고쳐진 버전으로 올리세요.
+    간접 의존성은 직접 고칠 수 없으니 상위 패키지를 업데이트하거나 npm audit fix를 실행하세요.
+    "개발용"으로 표시된 패키지는 앱 사용자에게 배포되지 않는 개발 도구라 위험이 낮지만, 같은 방법으로 올리는 것이 좋습니다.
     취약점 내용은 https://osv.dev 에서 id로 찾아볼 수 있습니다.
