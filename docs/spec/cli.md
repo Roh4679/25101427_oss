@@ -10,6 +10,14 @@ vibe-signoff explain <id>          # 법적 근거, L·I·P와 가중치 근거 
 vibe-signoff knowledge --stale <일> # verified_at이 N일보다 오래된 항목 목록
 ```
 
+### 1.1 scan 외 명령 (8단계)
+
+- `fix --rule <id> [dir]`: 정적 검사(네트워크·브라우저 없이)로 그 의무의 결과를 만들고, AI 코딩 도구에 붙여 넣을 수정 요청문을 출력한다. 위치·위치 옆 내용·찾아본 곳·해결 방향·처리방침 포함 항목이 들어간다. **비밀값은 리포트에 이미 마스킹된 값(앞 4자 + `****`)만** 쓴다. 통과·N/A면 "고칠 내용이 없습니다". 없는 id면 종료 코드 2.
+- `explain <id>`: 지식 베이스만 읽어 메시지, L·I·P와 등급·가중치, 근거 법령·조문 상태·`references` 후보·`technical_reference`, 해결 방법을 보여 준다.
+- `checklist [dir]`: `knowledge/kr/checklist.yaml`의 수동 항목(`check: manual`, 점수 제외)을 하나씩 묻는다. 질문마다 도구가 자료를 보여 준다 (이미지 파일·외부 이미지 목록, 법령별 결과 요약, 보안 결과 요약). 답은 `<dir>/signoff.checklist.json`에 저장되고 다음 `scan` 리포트의 `checklist`에 참고용으로 붙는다. 터미널이 아니거나 `--print`면 묻지 않고 보여 주기만 한다.
+- `knowledge --stale <일>`: 조문이 미확인이거나 `verified_at`이 N일보다 오래된 의무 목록 (기본 365).
+- 도움말·명령줄 오류는 한국어다 ("사용법:", "옵션:", "알 수 없는 옵션입니다: …"). 명령줄 오류는 종료 코드 2.
+
 ## 2. scan 옵션
 
 | 옵션 | 기본 | 설명 |
@@ -19,7 +27,7 @@ vibe-signoff knowledge --stale <일> # verified_at이 N일보다 오래된 항�
 | `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. `--live`의 대상 URL 접속은 예외. OSV에는 `package-lock.json`의 공개 레지스트리 패키지 **이름·버전·생태계만** 보내고(사용자 코드·파일 경로·프로젝트 이름은 보내지 않는다), 리포트에 "OSV에 패키지 이름·버전 N개를 조회했습니다" 한 줄을 남긴다. lock 파일이 없거나 조회에 실패하면 경고만 하고 의존성 검사는 N/A |
 | `--ai` | 꺼짐 | LLM 의미 검사 (기획서 4.6). 켤 때 무엇을 보내는지 먼저 출력한다 |
 | `--region <kr\|global>` | `kr` | 지역 기준 (쿠키 동의 등) |
-| `--format <terminal\|json\|markdown\|html\|sarif>` | `terminal` | 리포트 형식 |
+| `--format <terminal\|json\|markdown\|html\|sarif>` | `terminal` | 리포트 형식. markdown은 PR 댓글·이슈용, html은 파일 하나로 여는 보고서(모든 값 이스케이프, 외부 리소스 없음), sarif는 GitHub 코드 스캐닝용 (report-schema.md 4장) |
 | `--output <file>` | 표준 출력 | 리포트 저장 경로 |
 | `--config <file>` | `<dir>/signoff.config.json` | 설정 파일 |
 

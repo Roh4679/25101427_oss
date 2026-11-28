@@ -13,6 +13,8 @@ import { paymentsDetector, platformsDetector, servicesDetector } from "./scanner
 import { contentDetector } from "./rules/static/content.js";
 import { authDetector } from "./rules/static/auth.js";
 import type { AuditResult } from "./adapters/osv.js";
+import { CHECKLIST_FILE, loadChecklist, readAnswers, type ChecklistItem } from "./checklist/index.js";
+import { join } from "node:path";
 import { routesDetector } from "./scanner/routes/index.js";
 import { formsDetector } from "./rules/static/forms.js";
 import { imagesDetector } from "./rules/static/images.js";
@@ -49,6 +51,7 @@ export interface Knowledge {
   envNames: EnvNames;
   trackingCookies: string[];
   labels: Labels;
+  checklist: ChecklistItem[];
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
@@ -63,8 +66,12 @@ export const loadDefaultKnowledge = (): Knowledge => {
     envNames: env_names,
     trackingCookies: tracking_cookies,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
+    checklist: loadChecklist(`${KNOWLEDGE_DIR}checklist.yaml`),
   };
 };
+// 위치 없는 결과(없어서 문제)를 붙일 대표 파일 (SARIF: GitHub는 결과마다 파일 위치가 있어야 보여 준다)
+const entryFile = (files: { path: string }[]) => ["package.json", "index.html", "pubspec.yaml"].find((p) => files.some((f) => f.path === p));
+
 // 적용된(N/A가 아닌) 의무 중 조문을 사람이 아직 확인하지 않은 것
 export const unverifiedArticles = (results: Result[]) =>
   results.filter((r) => r.status !== "na" && r.principle?.article === ARTICLE_TODO).map((r) => r.id);
@@ -121,11 +128,17 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const { results, warnings } = buildResults(kb.obligations, evals, config, mode);
   for (const p of live?.pages ?? []) for (const e of p.errors ?? []) warnings.push(`렌더링 검사(${e.check})를 실행하지 못했습니다: ${p.url} (${e.message}). 그 항목은 확인 필요로 표시합니다.`);
 
+  // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
+  const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));
   const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
   const report: Report = {
     schemaVersion: 1,
     tool: { name: "vibe-signoff", version: TOOL_VERSION },
-    project: { name: readPackageJson(files)?.name ?? basename(root), framework: String(factMap.get("framework") ?? "unknown") },
+    project: {
+      name: readPackageJson(files)?.name ?? basename(root),
+      framework: String(factMap.get("framework") ?? "unknown"),
+      ...(entryFile(files) ? { entry: entryFile(files) } : {}),
+    },
     options: {
       mode,
       ...(live ? { liveUrl: live.startUrl, livePages: live.pages.length } : {}),
@@ -135,6 +148,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     },
     score: summarize(results, unsupported.length > 0),
     ...(unsupported.length > 0 ? { unsupported } : {}),
+    ...(checklist ? { checklist } : {}),
     results,
     knowledge: { unverified: unverifiedArticles(results) },
     disclaimer: DISCLAIMER,

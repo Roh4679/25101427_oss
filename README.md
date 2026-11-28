@@ -88,7 +88,43 @@ node dist/cli.js scan C:\path\to\my-app
 node dist/cli.js scan C:\path\to\my-app --live http://localhost:5173 --format json --output report.json
 ```
 
-## 6. 설정 파일 (선택)
+## 6. 그 밖의 명령
+
+```powershell
+npm run dev -- fix --rule privacy/policy-page C:\path\to\my-app   # AI 코딩 도구에 붙여 넣을 수정 요청문 (비밀값은 마스킹)
+npm run dev -- explain commerce/refund-policy                       # 법적 근거 후보, 조문 확인 상태, L×I×P
+npm run dev -- checklist C:\path\to\my-app                         # 수동 체크리스트 (점수 제외, 답은 signoff.checklist.json)
+npm run dev -- knowledge --stale 365                                 # 다시 확인할 조문 목록
+npm run dev -- scan C:\path\to\my-app --format markdown --output report.md
+npm run dev -- scan C:\path\to\my-app --format html --output report.html
+```
+
+## 7. GitHub 코드 스캐닝에 SARIF 올리기
+
+검사 결과를 GitHub의 **Security → Code scanning**에 올리면 PR의 바뀐 줄에 결과가 표시됩니다. 저장소에 코드 스캐닝을 쓸 수 있어야 합니다 (공개 저장소, 또는 비공개 저장소의 GitHub Advanced Security). SARIF의 파일 경로는 **검사한 폴더 기준**이므로 저장소 최상위를 검사하세요.
+
+**방법 1 — GitHub Action (권장)**: [docs/examples/github-action.yml](docs/examples/github-action.yml)을 `.github/workflows/vibe-signoff.yml`로 복사합니다. npm에 배포된 뒤에 쓸 수 있습니다.
+
+**방법 2 — 직접 한 번 올리기 (PowerShell + GitHub CLI `gh`)**
+
+```powershell
+# 1) 저장소 최상위에서 SARIF 만들기
+node C:\path\to\vibe_signoff\dist\cli.js scan . --format sarif --output vibe-signoff.sarif
+
+# 2) gzip + base64로 묶기 (GitHub API 형식)
+$bytes = [IO.File]::ReadAllBytes("vibe-signoff.sarif")
+$ms = New-Object IO.MemoryStream
+$gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionMode]::Compress)
+$gz.Write($bytes, 0, $bytes.Length); $gz.Close()
+$sarif = [Convert]::ToBase64String($ms.ToArray())
+
+# 3) 올리기 (OWNER/REPO, 브랜치를 바꾸세요). 그 커밋이 GitHub에 push되어 있어야 합니다
+gh api repos/OWNER/REPO/code-scanning/sarifs -f commit_sha=$(git rev-parse HEAD) -f ref=refs/heads/main -f sarif=$sarif -f tool_name=vibe-signoff
+```
+
+몇 분 뒤 저장소의 **Security → Code scanning**에 `vibe-signoff` 결과가 나타납니다. 처리 상태는 `gh api repos/OWNER/REPO/code-scanning/sarifs/<응답의 id>`로 확인합니다.
+
+## 8. 설정 파일 (선택)
 
 검사할 프로젝트 폴더에 `signoff.config.json`을 두면 페이지 위치 지정, 사람이 확인한 결과 등을 적을 수 있습니다. 형식은 [docs/spec/cli.md](docs/spec/cli.md) 3장.
 
@@ -99,7 +135,7 @@ node dist/cli.js scan C:\path\to\my-app --live http://localhost:5173 --format js
 }
 ```
 
-## 7. 개발
+## 9. 개발
 
 ```powershell
 npm run typecheck

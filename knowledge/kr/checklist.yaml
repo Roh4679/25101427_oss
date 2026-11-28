@@ -1,0 +1,18 @@
+# 수동 체크리스트 (기획서 3.4, 점수 제외). 도구가 판단할 수 없는 항목을 사람에게 묻는다.
+# 지식 베이스의 다른 의무와 같은 폴더에 두되 점수·결과에는 넣지 않는다 (check: manual).
+# provides: 질문과 함께 도구가 보여 주는 자료 (images | law_summary | security_summary)
+
+- id: manual/image-copyright
+  check: manual
+  question: 프로젝트에 쓴 이미지(아래 목록)는 모두 사용 권한이 있나요? (직접 만든 것, 구매한 것, 라이선스를 확인한 무료 이미지)
+  provides: images
+
+- id: manual/korean-law
+  check: manual
+  question: 아래 법령별 결과를 보고, 서비스에 필요한 고지·절차가 빠지지 않았는지 확인했나요? (조문 미확인 항목은 law.go.kr 원문으로 확인)
+  provides: law_summary
+
+- id: manual/other-risks
+  check: manual
+  question: 보안 검사 결과 외에 알려진 위험(공개된 관리자 페이지, 테스트 계정·데이터, 디버그 모드, 공개된 로그)이 없나요?
+  provides: security_summary

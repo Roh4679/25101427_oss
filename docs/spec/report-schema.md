@@ -114,7 +114,11 @@ interface Finding {
 | `runs[0].tool.driver.rules[]` | 적용된 의무 (`id`, `shortDescription` = message, `help` = fix) |
 | `results[]` | `pass`·`na`가 아닌 Result의 Finding마다 하나 |
 | `level` | critical·high → `error`, medium → `warning`, low 또는 `needs_review` → `note` |
-| `locations[].physicalLocation` | Finding의 `file`, `line` |
+| `locations[].physicalLocation` | Finding의 `file`, `line`. 파일 위치가 없는 결과(없어서 문제, `--live` URL)는 `project.entry`(package.json, index.html 등)의 1행에 붙인다 — GitHub 코드 스캐닝은 결과마다 파일 위치가 있어야 보여 준다. URL·찾아본 곳·위치 옆 내용은 `message.text`에 덧붙인다 |
+| `rules[].properties["security-severity"]` | critical 9.0, high 7.0, medium 4.0, low 1.0 (GitHub가 심각도로 표시) |
+| `runs[0].properties` | `verdict`, `score`, `blockers` |
+
+필수 필드(`$schema`, `version: "2.1.0"`, `runs[].tool.driver.name`, `results[].message.text`, `ruleId`, `locations`)는 테스트로 확인한다 (`src/reporters/stage8.test.ts`).
 
 ## 5. 위치 형식
 

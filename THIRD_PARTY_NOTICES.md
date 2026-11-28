@@ -12,7 +12,8 @@ vibe-signoff(MIT)가 가져다 쓰거나 참고한 외부 오픈소스·표준�
 
 | 이름 | 라이선스 | 구분 | 어디에 썼나 | 확인일 |
 |---|---|---|---|---|
-| SARIF 2.1.0 (OASIS 표준) | OASIS 표준 문서 | 참고 | `docs/spec/report-schema.md` 4장 SARIF 출력 대응표 | 2026-11-27 |
+| SARIF 2.1.0 (OASIS 표준) | OASIS 표준 문서 | 참고 | `docs/spec/report-schema.md` 4장, `src/reporters/sarif.ts` 직접 작성 | 2026-11-29 |
+| GitHub 코드 스캐닝 업로드 (`github/codeql-action/upload-sarif`) | MIT | 참고 (예제에서만 사용) | `docs/examples/github-action.yml` | 2026-11-29 |
 | Google 태그(gtag.js) 설치 스니펫 | — (공개 설치 안내) | 참고 | `fixtures/intentional/clean-app/app/layout.tsx`, `signup-app/pages/_app.tsx`: 분석 툴 탐지 테스트용 최소 스니펫을 직접 작성 | 2026-11-27 |
 | gitleaks 설정 형식 (`[extend]`, `[allowlist]`) | MIT | 참고 | 저장소 최상위 `.gitleaks.toml`: fixture 가짜 키 두 곳 예외 처리. 규칙 파일은 복사하지 않음 | 2026-11-28 |
 | Next.js 라우팅 규칙 문서 | MIT (문서) | 참고 | `src/scanner/routes/file-routes.ts`: 경로 → 주소 규칙을 직접 구현 | 2026-11-28 |

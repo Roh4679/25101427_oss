@@ -10,7 +10,7 @@ import { ARTICLE_TODO, knowledgeFileSchema, type Condition, type Evidence, type 
 export class KnowledgeError extends UserError {}
 
 // 서비스 대응표처럼 의무 목록이 아닌 데이터 파일
-const DATA_FILES = new Set(["services.yaml", "labels.yaml"]);
+const DATA_FILES = new Set(["services.yaml", "labels.yaml", "checklist.yaml"]);
 const FORBIDDEN_WORDS = /위법|불법|위반입니다/;
 // principle이 반드시 있어야 하는 영역 (evidence-dsl.md 9장)
 const LEGAL_CATEGORIES = new Set(["privacy", "commerce", "advertising", "accessibility"]);

@@ -91,14 +91,22 @@ export interface ScoreSummary {
   categories: Record<Category, number | null>;
 }
 
+export interface ChecklistAnswer {
+  id: string;
+  question: string;
+  answer: "yes" | "no" | "skip";
+  answered_at: string;
+}
+
 export interface Report {
   schemaVersion: 1;
   tool: { name: "vibe-signoff"; version: string };
-  project: { name: string; framework: string };
+  project: { name: string; framework: string; entry?: string }; // entry: 위치 없는 결과를 붙일 대표 파일 (SARIF)
   options: { mode: "static" | "live"; liveUrl?: string; livePages?: number; network: boolean; region: "kr" | "global"; osv?: { queried: number } };
   score: ScoreSummary;
   results: Result[];
   unsupported?: { name: string; kind: string }[]; // 지원 범위 밖 유형 (있으면 판정은 참고용)
+  checklist?: ChecklistAnswer[]; // 수동 체크리스트 답 (signoff.checklist.json, 점수 제외)
   knowledge: { unverified: string[] }; // 적용된 의무 중 조문 미확인 id
   disclaimer: string;
 }

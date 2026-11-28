@@ -1,33 +1,9 @@
-import type { Category, Finding, Grade, Report, Result, Status, Verdict } from "../types.js";
+import type { Category, Finding, Report, Result } from "../types.js";
+import { CATEGORY_LABEL, GRADE_LABEL, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 import { wrapText } from "./wrap.js";
 
-// 한국어 표시 이름: docs/spec/report-schema.md 2장, 배치: 6장
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  ready: "✅ 배포 가능",
-  ready_with_fixes: "⚠️ 보완 후 배포 권장",
-  needs_work: "❌ 보완 필요",
-  blocked: "⛔ 배포 차단",
-  reference: "ℹ️ 참고용 (판정 없음)",
-};
-
-export const STATUS_LABEL: Record<Status, string> = {
-  pass: "통과",
-  partial: "부분 통과",
-  needs_review: "확인 필요",
-  fail: "실패",
-  na: "해당 없음",
-};
-
-export const CATEGORY_LABEL: Record<Category, string> = {
-  security: "보안",
-  privacy: "개인정보",
-  commerce: "결제·상거래",
-  advertising: "광고·콘텐츠",
-  accessibility: "접근성",
-  ux: "운영·UX",
-};
-
-export const GRADE_LABEL: Record<Grade, string> = { critical: "치명", high: "높음", medium: "보통", low: "낮음" };
+// 한국어 표시 이름은 format.ts에 모아 둔다 (report-schema.md 2장, 배치: 6장)
+export { CATEGORY_LABEL, GRADE_LABEL, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 
 const MAX_LOCATIONS = 10;
 

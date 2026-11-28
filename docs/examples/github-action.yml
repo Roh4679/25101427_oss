@@ -1,0 +1,33 @@
+# vibe-signoff GitHub Action 예제 (복사해서 .github/workflows/vibe-signoff.yml로 쓰세요)
+# - SARIF를 코드 스캐닝에 올려 PR의 "Security" 탭·변경 줄에 결과를 보여 준다
+# - 판정이 ❌ 보완 필요·⛔ 배포 차단이면 마지막 단계가 실패한다 (종료 코드 1)
+name: vibe-signoff
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write # SARIF 업로드
+
+jobs:
+  signoff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # OSV 조회에는 package-lock.json의 패키지 이름·버전만 보낸다. 끄려면 --no-network
+      - name: 검사 (SARIF)
+        run: npx --yes vibe-signoff@0.1.0 scan . --format sarif --output vibe-signoff.sarif || true
+      - name: 코드 스캐닝에 올리기
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: vibe-signoff.sarif
+          category: vibe-signoff
+      - name: 판정 (차단이면 실패)
+        run: npx --yes vibe-signoff@0.1.0 scan . --format markdown --output vibe-signoff.md
+      - if: always()
+        run: cat vibe-signoff.md >> "$GITHUB_STEP_SUMMARY"

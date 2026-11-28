@@ -1,6 +1,6 @@
 {
   "name": "vibe-signoff",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "바이브코딩으로 만든 웹 서비스를 배포 전에 점검하는 CLI",
   "license": "MIT",
   "type": "module",
@@ -9,11 +9,29 @@
   },
   "files": [
     "dist",
-    "knowledge"
+    "knowledge",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "node": ">=22.12"
   },
+  "keywords": [
+    "vibe-coding",
+    "deploy-check",
+    "privacy",
+    "accessibility",
+    "security",
+    "korea",
+    "cli",
+    "sarif"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Roh4679/25101427_oss.git"
+  },
+  "homepage": "https://github.com/Roh4679/25101427_oss#readme",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/cli.ts",
@@ -21,7 +39,8 @@
     "test:fixtures": "vitest run test/fixtures --reporter=verbose",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "demo": "tsx test/fixtures/demo.ts"
+    "demo": "tsx test/fixtures/demo.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "commander": "^15.1.0",
