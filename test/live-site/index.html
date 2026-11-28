@@ -11,6 +11,8 @@
     </script>
   </head>
   <body>
+    <!-- 랜드마크 밖 글자: axe best-practice "region" (참고, 판정 제외) -->
+    <div>공지: 서비스 점검 안내</div>
     <main>
       <h1>렌더링 테스트</h1>
       <p style="color: #c8c8c8; background: #ffffff">흐린 글자</p>
@@ -27,6 +29,8 @@
         <button type="submit">보내기</button>
       </form>
 
+      <!-- 이름 없는 버튼: WCAG A "button-name" (axe 요약 판정 대상) -->
+      <button type="button"></button>
       <a href="/terms.html">이용약관</a>
       <a href="/dynamic-refund">환불</a>
       <a href="__OTHER_ORIGIN__/should-not-open">다른 사이트</a>

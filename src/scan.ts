@@ -27,7 +27,7 @@ import { readGit } from "./adapters/git.js";
 import { gitignoreMatcher } from "./scanner/gitignore.js";
 import { cookieMatcher } from "./knowledge/services.js";
 import type { LiveResult } from "./rules/live/crawl.js";
-import { liveFacts } from "./rules/live/facts.js";
+import { liveFacts, type AxeRules } from "./rules/live/facts.js";
 import { summarize } from "./score/index.js";
 import { buildResults } from "./score/results.js";
 import type { Fact, Report, Result } from "./types.js";
@@ -50,12 +50,13 @@ export interface Knowledge {
   authCalls: string[];
   envNames: EnvNames;
   trackingCookies: string[];
+  axeRules: AxeRules;
   labels: Labels;
   checklist: ChecklistItem[];
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, payments, unsupported, auth, auth_calls, env_names, tracking_cookies } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, unsupported, auth, auth_calls, env_names, tracking_cookies, axe_rules } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
@@ -65,6 +66,7 @@ export const loadDefaultKnowledge = (): Knowledge => {
     authCalls: auth_calls,
     envNames: env_names,
     trackingCookies: tracking_cookies,
+    axeRules: axe_rules,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
     checklist: loadChecklist(`${KNOWLEDGE_DIR}checklist.yaml`),
   };
@@ -97,7 +99,7 @@ export interface ScanInputs {
 export function scan(root: string, config: Config, options: ScanOptions, kb: Knowledge = loadDefaultKnowledge(), inputs: ScanInputs = {}): ScanOutput {
   const { live, audit } = inputs;
   const mode = live ? ("live" as const) : ("static" as const);
-  const rendered = live ? liveFacts(live, cookieMatcher(kb.trackingCookies)) : undefined;
+  const rendered = live ? liveFacts(live, cookieMatcher(kb.trackingCookies), kb.axeRules) : undefined;
   const files = collectFiles(root, config.ignorePaths);
   const ctx = { root, files, mode };
   // git 추적·무시 정보: git이 있으면 git으로, 없으면 .gitignore를 직접 해석한다
@@ -128,6 +130,10 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const { results, warnings } = buildResults(kb.obligations, evals, config, mode);
   for (const p of live?.pages ?? []) for (const e of p.errors ?? []) warnings.push(`렌더링 검사(${e.check})를 실행하지 못했습니다: ${p.url} (${e.message}). 그 항목은 확인 필요로 표시합니다.`);
 
+  // 참고(모범 사례): WCAG A·AA가 아닌 axe 규칙. 법적 근거를 단 의무의 판정에는 넣지 않는다
+  const advisories = ((factMap.get("axe_violations") as { id: string; nodes: number; targets: string[]; url: string; level?: string }[] | undefined) ?? [])
+    .filter((v) => v.level === "best-practice")
+    .map((v) => ({ rule: v.id, count: v.nodes, targets: v.targets, url: v.url }));
   // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
   const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));
   const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
@@ -149,6 +155,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     score: summarize(results, unsupported.length > 0),
     ...(unsupported.length > 0 ? { unsupported } : {}),
     ...(checklist ? { checklist } : {}),
+    ...(advisories.length > 0 ? { advisories } : {}),
     results,
     knowledge: { unverified: unverifiedArticles(results) },
     disclaimer: DISCLAIMER,

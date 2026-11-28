@@ -347,3 +347,13 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T137 | 인증 라이브러리 설치나 `Login`·`SignUp` 이름만 있음 | 약한 신호 → 처리방침·동의·최소 수집 확인 필요, 차단 없음 |
 | T138 | 직접 만든 `signUp()` 함수, 주석·테스트 파일 속 호출 | 신호 아님 |
 | T139 | 지원 범위 밖 유형 | 터미널은 "참고 점수 N / 100 (신뢰 낮음)", JSON `score.total`은 그대로 |
+
+**trip_help_web 재검사에서 발견 (2026-11-29)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T140 | 해시 라우팅 앱, 버튼으로만 화면 전환 (fixture `hash-router-app`, `--live`) | `#/rates`·`#/about`을 따로 방문, `#/rates`에만 있는 대비 문제를 잡는다. 일반 앵커 `#section`은 같은 페이지 |
+| T141 | 같은 대비 문제 | `accessibility/color-contrast`에만 잡히고 axe 요약에서는 빠진다 (`services.yaml` `axe_rules.covered`) |
+| T142 | best-practice 규칙(`region`) | axe 요약 판정에 넣지 않고 "참고 (모범 사례, 판정에 반영하지 않음)"로 표시. WCAG A·AA 태그 규칙(`button-name` 등)만 판정 |
+| T143 | 한 페이지에 axe 규칙 여러 개 | 위치에 페이지 주소는 한 번, 규칙은 `; `로 묶음 |
+| T144 | 20자보다 긴 글자 미리보기 | `'Rates By Exchange Ra…'` |

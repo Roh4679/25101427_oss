@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>여행 도우미</title>
+  </head>
+  <body>
+    <!-- 세그먼트 컨트롤: <a href>가 아니라 버튼 클릭으로 location.hash를 바꾼다 -->
+    <nav>
+      <button type="button" data-route="#/">홈</button>
+      <button type="button" data-route="#/rates">환율</button>
+      <button type="button" data-route="#/about">소개</button>
+    </nav>
+    <main id="app"></main>
+    <footer><a href="#/about">이용약관 및 소개</a></footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

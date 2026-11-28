@@ -52,6 +52,7 @@ ${warn}
 <p>프레임워크: ${esc(report.project.framework)} · 모드: ${esc(report.options.mode)}${report.options.livePages !== undefined ? ` (방문한 페이지 ${report.options.livePages}개)` : ""}</p>
 <table>${rows}</table>
 ${items}
+${(report.advisories ?? []).length > 0 ? `<h2>참고 (모범 사례, 판정에 반영하지 않음)</h2><ul>${report.advisories!.map((a) => `<li>${esc(a.url)} — <code>${esc(a.rule)}</code> ${a.count}개${a.targets.length > 0 ? `: ${esc(a.targets.join(", "))}` : ""}</li>`).join("")}</ul>` : ""}
 ${report.options.osv ? `<p>OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).</p>` : ""}
 ${report.knowledge.unverified.length > 0 ? `<p>조문 미확인 의무 ${report.knowledge.unverified.length}개: ${report.knowledge.unverified.map((i) => `<code>${esc(i)}</code>`).join(", ")}</p>` : ""}
 <hr><p class="meta">※ ${esc(report.disclaimer)}</p>

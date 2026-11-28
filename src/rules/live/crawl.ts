@@ -20,7 +20,7 @@ export interface LivePage {
   title: string;
   text: string;
   hasPassword: boolean;
-  axe: { id: string; impact: string; nodes: number; targets: string[] }[];
+  axe: { id: string; impact: string; nodes: number; targets: string[]; tags: string[] }[];
   contrast: { selector: string; text: string; ratio: number; expected: string }[];
   forms: { total: number; missing: number };
   errors?: { check: LiveCheck; message: string }[]; // 이 페이지에서 실행하지 못한 검사 (다른 검사는 계속한다)
@@ -32,12 +32,15 @@ export interface LiveResult {
   firstCookies: { name: string; domain: string }[]; // 첫 페이지를 연 직후, 아무것도 누르기 전
 }
 
-// 같은 origin의 http(s) 주소만, 해시 없이
+// 해시 라우트(#/…, #!/…)는 다른 화면이다. 일반 앵커(#section)는 같은 페이지
+export const isHashRoute = (hash: string) => /^#!?\//.test(hash) && hash.length > (hash.startsWith("#!") ? 3 : 2);
+
+// 같은 origin의 http(s) 주소만. 해시는 해시 라우트일 때만 남긴다
 export function sameOriginUrl(href: string, base: string, origin: string): string | undefined {
   try {
     const u = new URL(href, base);
     if (!/^https?:$/.test(u.protocol) || u.origin !== origin || SKIP_EXT.test(u.pathname)) return undefined;
-    u.hash = "";
+    if (!isHashRoute(u.hash)) u.hash = "";
     return u.toString();
   } catch {
     return undefined;
@@ -63,7 +66,12 @@ async function keyboardForms(page: Page): Promise<{ total: number; missing: numb
 }
 
 const MAX_TARGETS = 3;
-const snippet = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 20);
+const SNIPPET = 20;
+// 글자 미리보기: 잘리면 끝에 … (예: 'Rates By Exchange Ra…')
+const snippet = (html: string) => {
+  const t = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return t.length > SNIPPET ? `${t.slice(0, SNIPPET)}…` : t;
+};
 
 async function axeCheck(tools: LiveTools, page: Page): Promise<Pick<LivePage, "axe" | "contrast">> {
   const result = await new tools.AxeBuilder({ page }).analyze();
@@ -72,6 +80,7 @@ async function axeCheck(tools: LiveTools, page: Page): Promise<Pick<LivePage, "a
     impact: v.impact ?? "unknown",
     nodes: v.nodes.length,
     targets: v.nodes.slice(0, MAX_TARGETS).map((n) => n.target.join(" ")),
+    tags: v.tags,
   }));
   const contrast = result.violations
     .filter((v) => v.id === "color-contrast")
@@ -90,6 +99,8 @@ async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page:
   let status = 0;
   const empty = { title: "", text: "", hasPassword: false, axe: [], contrast: [], forms: { total: 0, missing: 0 } };
   try {
+    // 해시만 다른 주소는 같은 문서 안 이동이라 응답이 없다 → 빈 페이지를 거쳐 새로 연다
+    if (isHashRoute(new URL(url).hash)) await page.goto("about:blank");
     const res = await page.goto(url, { waitUntil: "load", timeout: TIMEOUT_MS });
     status = res?.status() ?? 0;
   } catch {

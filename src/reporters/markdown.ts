@@ -42,6 +42,8 @@ export function renderMarkdown(report: Report): string {
     out.push(`| 근거 | 가중치 근거 |`, "|---|---|", `| ${cell(basis ?? "—")} | ${factorsOf(r)} |`, "");
   }
 
+  if ((report.advisories ?? []).length > 0)
+    out.push("## 참고 (모범 사례, 판정에 반영하지 않음)", "", ...report.advisories!.map((a) => `- ${a.url} — ${code(a.rule)} ${a.count}개${a.targets.length > 0 ? `: ${a.targets.map(code).join(", ")}` : ""}`), "");
   if (report.options.osv) out.push(`OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).`, "");
   if (report.knowledge.unverified.length > 0) out.push(`조문 미확인 의무 ${report.knowledge.unverified.length}개: ${report.knowledge.unverified.map(code).join(", ")}`, "");
   out.push(`---`, "", `※ ${report.disclaimer}`, "");

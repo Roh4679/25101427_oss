@@ -3,7 +3,7 @@ import type { Detector, PageRoute } from "../../types.js";
 import { readPackageJson } from "../project.js";
 import { extractTexts } from "../text.js";
 import { visibleText } from "../source.js";
-import { codeRoutes } from "./code-routes.js";
+import { codeRoutes, hashRoutes } from "./code-routes.js";
 import { fileRoutes } from "./file-routes.js";
 import { readFooters } from "./footer.js";
 
@@ -45,6 +45,9 @@ export function routesDetector(config: Config = {}, live: PageRoute[] = [], live
         const title = h1 ? visibleText(h1[1] ?? h1[2] ?? "") : undefined;
         return { ...r, ...(title ? { title } : {}), ...(pieces.length > 0 ? { text: pieces.map((p) => p.text).join("\n") } : {}) };
       });
+
+      // 해시 라우트 화면 (본문은 정적으로 알 수 없어 --live에서 채운다)
+      for (const path of hashRoutes(ctx.files)) if (!pages.some((p) => p.path === path)) pages.push({ path, source: "code-route" });
 
       // --live로 연 페이지: 같은 주소의 정적 라우트와 합친다 (우선순위 live > 정적).
       // 2xx로 실제 열린 페이지만 "있음"이다. 404·로그인 리다이렉트 등은 설정 페이지 판정에만 쓴다.

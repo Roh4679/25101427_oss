@@ -56,3 +56,21 @@ export async function startOtherOrigin(): Promise<TestSite> {
   const url = await listen(server);
   return { url, requests, close: () => new Promise((r) => server.close(() => r())) };
 }
+
+// fixture 폴더를 그대로 내보내는 정적 서버 (Vite dev 서버 대신). 없는 주소는 index.html (SPA)
+export async function startStatic(root: string): Promise<TestSite> {
+  const { existsSync, statSync } = await import("node:fs");
+  const requests: string[] = [];
+  const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css" };
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url ?? "/").split("?")[0]!);
+    requests.push(path);
+    let file = join(root, path === "/" ? "index.html" : path);
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, "index.html");
+    const ext = file.slice(file.lastIndexOf("."));
+    res.writeHead(200, { "content-type": types[ext] ?? "application/octet-stream" });
+    res.end(readFileSync(file));
+  });
+  const url = await listen(server);
+  return { url, requests, close: () => new Promise((r) => server.close(() => r())) };
+}

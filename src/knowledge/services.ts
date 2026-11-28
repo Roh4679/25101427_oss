@@ -44,6 +44,9 @@ const fileSchema = z
       .strict(),
     // 동의 전 추적 쿠키로 볼 쿠키 이름 패턴 (* = 아무 글자)
     tracking_cookies: z.array(z.string().min(1)),
+    axe_rules: z
+      .object({ wcag_tags: z.array(z.string().min(1)).min(1), covered: z.record(z.string(), z.string().regex(/^[a-z]+\/[a-z0-9-]+$/)) })
+      .strict(),
   })
   .strict();
 

@@ -1,5 +1,5 @@
 import type { Category, Finding, Report, Result } from "../types.js";
-import { CATEGORY_LABEL, GRADE_LABEL, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
+import { CATEGORY_LABEL, GRADE_LABEL, groupedLocations, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 import { wrapText } from "./wrap.js";
 
 // 한국어 표시 이름은 format.ts에 모아 둔다 (report-schema.md 2장, 배치: 6장)
@@ -7,18 +7,9 @@ export { CATEGORY_LABEL, GRADE_LABEL, STATUS_LABEL, VERDICT_LABEL } from "./form
 
 const MAX_LOCATIONS = 10;
 
-// 있어서 문제: "파일:줄" 또는 URL. 같은 위치는 한 번만, 많으면 앞의 10곳만.
+// 있어서 문제: "파일:줄 내용" 또는 URL. 같은 위치는 한 줄로 묶고, 많으면 앞의 10곳만.
 function locations(findings: Finding[]): string {
-  const all = [
-    ...new Set(
-      findings.flatMap((f) => {
-        const l = f.location;
-        const where = l?.file ? (l.line ? `${l.file}:${l.line}` : l.file) : l?.url;
-        if (!where) return f.detail ? [f.detail] : [];
-        return [f.detail ? `${where} ${f.detail}` : where];
-      }),
-    ),
-  ];
+  const all = groupedLocations(findings);
   const shown = all.slice(0, MAX_LOCATIONS).join(", ");
   return all.length > MAX_LOCATIONS ? `${shown} 외 ${all.length - MAX_LOCATIONS}곳` : shown;
 }
@@ -104,6 +95,13 @@ export function renderTerminal(report: Report, width?: number): string {
   }
   if (report.results.length === 0) lines.push("", "  적용된 검사 항목이 없습니다 (지식 베이스가 비어 있음).");
 
+  const adv = report.advisories ?? [];
+  if (adv.length > 0) {
+    lines.push("", "  참고 (모범 사례, 판정에 반영하지 않음)");
+    const byPage = new Map<string, string[]>();
+    for (const a of adv) byPage.set(a.url, [...(byPage.get(a.url) ?? []), `${a.rule} ${a.count}개${a.targets.length > 0 ? `: ${a.targets.join(", ")}` : ""}`]);
+    for (const [url, items] of byPage) lines.push(`  - ${url} ${items.join("; ")}`);
+  }
   if (report.options.livePages !== undefined) lines.push("", `  --live: 같은 origin 페이지 ${report.options.livePages}개를 방문했습니다 (최대 20개).`);
   if (report.options.osv) lines.push("", `  OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).`);
   const unverifiedIds = report.knowledge.unverified;

@@ -181,7 +181,7 @@ git 추적 규칙
 
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
-| `axe_violations` | `{ id: string; impact: string; nodes: number; targets: string[]; url: string }[]` | `axe` | axe-core 결과 요약. `targets`: 대표 요소 선택자 최대 3개 (전체 개수는 `nodes`) | 6 |
+| `axe_violations` | `{ id: string; impact: string; nodes: number; targets: string[]; tags: string[]; level: "wcag" \| "best-practice"; covered_by?: string; judged: boolean; url: string }[]` | `axe` | axe-core 결과 요약. `targets`: 대표 요소 선택자 최대 3개. `level`: `services.yaml` `axe_rules.wcag_tags`(WCAG A·AA) 태그가 있으면 `wcag`. `covered_by`: 별도 의무가 다루는 규칙(color-contrast, image-alt). `judged`: `wcag`이고 `covered_by`가 없음 → axe 요약 판정에 넣는다. 나머지 best-practice는 리포트 `advisories`(참고, 판정 제외) | 6 |
 | `contrast_failures` | `{ selector: string; text: string; ratio: number; expected: string; url: string }[]` | `axe` | axe `color-contrast` 위반. `text`: 요소 글자 앞 20자, `ratio`: 실제 대비, `expected`: 기준 (예: `4.5:1`) | 6 |
 | `live_check_errors` | `{ check: "axe" \| "keyboard"; message: string; url: string }[]` | `crawl` | 그 페이지에서 실행하지 못한 렌더링 검사. 해당 의무만 확인 필요가 되고, 다른 검사와 정적 결과는 그대로 낸다 | 6 |
 | `keyboard_forms` | `{ total: number; missing: number; items: { url: string }[] }` | `keyboard` | 렌더링한 페이지의 폼 중 Tab만으로 모든 입력란과 제출 버튼에 닿지 못한 폼 수 (`img_missing_alt`와 같은 `total/missing/items` 형태). 폼이 없으면 Fact를 만들지 않는다 | 6 |
@@ -189,6 +189,7 @@ git 추적 규칙
 
 렌더링 규칙 (src/rules/live)
 - `--live <url>`과 **같은 origin**의 페이지만 연다. 시작 주소에서 `<a href>`를 따라 너비 우선으로 최대 20페이지. `pages`에 설정으로 지정한 같은 origin 주소도 연다. 다른 origin은 열지 않는다.
+- 해시 라우트(`#/…`, `#!/…`)는 다른 화면으로 보고 따로 방문한다 (일반 앵커 `#section`은 같은 페이지). 정적 분석으로 찾은 해시 라우트 문자열(`href="#/…"`, `data-route`, `location.hash === "#/…"`)도 직접 연다 — 버튼으로만 화면이 바뀌는 앱. 해시만 다른 주소는 빈 페이지를 거쳐 새로 연다.
 - `load` 뒤 네트워크가 잠잠해질 때까지 최대 5초 기다린 다음 본문·링크를 읽는다 (SPA가 그린 `<a href>`, react-router `<Link>` 포함).
 - 브라우저에서 실행할 코드는 문자열로 넘긴다 (`src/rules/live/page-scripts.ts`). 함수로 넘기면 tsx(esbuild keepNames)가 `__name()`을 끼워 넣어 브라우저에서 멈춘다.
 - GET으로 열기만 한다. 폼 제출, 로그인 시도, 반복 요청은 하지 않는다 (CLAUDE.md 도구 자체의 보안).

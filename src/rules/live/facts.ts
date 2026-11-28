@@ -9,12 +9,25 @@ export interface LiveFacts {
   facts: { key: string; value: unknown }[];
 }
 
+// 해시 라우트(#/…)는 주소의 일부로 남긴다 ("/#/rates")
 const pathOf = (url: string) => {
   const u = new URL(url);
-  return `${u.pathname}${u.search}`;
+  return `${u.pathname}${u.search}${/^#!?\//.test(u.hash) ? u.hash : ""}`;
 };
 
-export function liveFacts(live: LiveResult, isTracking: (name: string) => boolean): LiveFacts {
+export interface AxeRules {
+  wcag_tags: string[];
+  covered: Record<string, string>;
+}
+
+// judged: WCAG A·AA 태그가 있고 다른 의무가 다루지 않는 규칙만 axe 요약 판정에 넣는다
+export function classifyAxe(v: { id: string; tags: string[] }, rules: AxeRules) {
+  const level = v.tags.some((t) => rules.wcag_tags.includes(t)) ? ("wcag" as const) : ("best-practice" as const);
+  const covered_by = rules.covered[v.id];
+  return { level, ...(covered_by ? { covered_by } : {}), judged: level === "wcag" && !covered_by };
+}
+
+export function liveFacts(live: LiveResult, isTracking: (name: string) => boolean, axeRules: AxeRules = { wcag_tags: [], covered: {} }): LiveFacts {
   const startText = live.pages[0]?.text.trim();
   const isFallback = (p: LiveResult["pages"][number], i: number) => i > 0 && Boolean(startText) && p.text.trim() === startText;
   // SPA 기본 화면(시작 페이지와 같은 본문)은 같은 폼·문제를 두 번 세지 않도록 뺀다
@@ -34,7 +47,7 @@ export function liveFacts(live: LiveResult, isTracking: (name: string) => boolea
   const formTotal = ok.reduce((s, p) => s + p.forms.total, 0);
   const facts = [
     { key: "cookies_before_consent", value: live.firstCookies.filter((c) => isTracking(c.name)).map((c) => ({ ...c, url: live.startUrl })) },
-    { key: "axe_violations", value: ok.flatMap((p) => p.axe.map((v) => ({ ...v, url: p.url }))) },
+    { key: "axe_violations", value: ok.flatMap((p) => p.axe.map((v) => ({ ...v, ...classifyAxe(v, axeRules), url: p.url }))) },
     { key: "contrast_failures", value: ok.flatMap((p) => p.contrast.map((c) => ({ ...c, url: p.url }))) },
     // 실행하지 못한 렌더링 검사 (그 의무만 확인 필요가 된다)
     { key: "live_check_errors", value: live.pages.flatMap((p) => (p.errors ?? []).map((e) => ({ ...e, url: p.url }))) },

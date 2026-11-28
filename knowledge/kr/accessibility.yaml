@@ -83,7 +83,8 @@
   # L2: 적용 대상이 제한적인 의무 / I1: 사용성 저하 / P3: 자동 검사로도 흔히 발견됨 (기획서 5.2 A11Y-04)
   factors: { L: 2, I: 1, P: 3 }
   evidence:
-    - falsy: axe_violations
+    # WCAG A·AA 규칙 중 다른 의무(색 대비, 대체 텍스트)가 다루지 않는 것만 (services.yaml axe_rules)
+    - none: { fact: axe_violations, field: judged }
       mode: live
       show: ["{id} {nodes}개: {targets}", "{id} {nodes}개"]
     - review_if:

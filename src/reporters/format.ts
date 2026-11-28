@@ -37,9 +37,25 @@ export function locationOf(f: Finding): string | undefined {
   return f.detail ? `${where} ${f.detail}` : where;
 }
 
+// 같은 위치(파일:줄·페이지 주소)는 한 줄로 묶고 내용을 "; "로 잇는다 ("http://…/ color-contrast 1개: p; label 2개: input")
+export function groupedLocations(findings: Finding[]): string[] {
+  const groups = new Map<string, string[]>();
+  for (const f of findings) {
+    const l = f.location;
+    const where = l?.file ? (l.line ? `${l.file}:${l.line}` : l.file) : (l?.url ?? "");
+    const list = groups.get(where) ?? [];
+    if (f.detail && !list.includes(f.detail)) list.push(f.detail);
+    groups.set(where, list);
+  }
+  return [...groups].flatMap(([where, details]) => {
+    const text = [where, details.join("; ")].filter(Boolean).join(" ");
+    return text ? [text] : [];
+  });
+}
+
 // 같은 위치는 한 번만, limit이 있으면 앞의 limit곳 + "외 N곳"
 export function locationsOf(findings: Finding[], limit?: number): string[] {
-  const all = [...new Set(findings.flatMap((f) => locationOf(f) ?? []))];
+  const all = groupedLocations(findings);
   if (limit === undefined || all.length <= limit) return all;
   return [...all.slice(0, limit), `외 ${all.length - limit}곳`];
 }

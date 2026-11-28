@@ -118,3 +118,12 @@ tracking_cookies:
   - _fbp            # Meta Pixel
   - _fbc
   - mp_*_mixpanel   # Mixpanel
+
+# axe-core 규칙 분류 (accessibility/axe-summary, 사용자 결정 2026-11-29)
+axe_rules:
+  # 판정에 반영할 WCAG A·AA 태그. 이 태그가 없는 규칙(best-practice 등)은 "참고(모범 사례)"로만 보여 준다
+  wcag_tags: [wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22a, wcag22aa]
+  # 별도 의무로 다루는 규칙: axe 요약에서 빼서 같은 문제를 두 번 감점하지 않는다
+  covered:
+    color-contrast: accessibility/color-contrast
+    image-alt: accessibility/img-alt

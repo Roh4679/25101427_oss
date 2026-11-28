@@ -20,6 +20,7 @@ auth: []
 auth_calls: []
 env_names: { public: [], restricted: [] }
 tracking_cookies: []
+axe_rules: { wcag_tags: [wcag2a], covered: {} }
 `).services;
 
 const detect = (files: SourceFile[]) => servicesDetector(TABLE).detect({ root: "/", files, mode: "static" })[0]!.value;

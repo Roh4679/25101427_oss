@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { UserError } from "../../config.js";
 import { cookieMatcher, loadServices } from "../../knowledge/services.js";
+import { renderTerminal } from "../../reporters/terminal.js";
 import { scan } from "../../scan.js";
 import type { Result } from "../../types.js";
 import { startOtherOrigin, startSite, type TestSite } from "../../../test/live-site/server.js";
@@ -167,8 +168,17 @@ describe.skipIf(!browser)("렌더링 크롤 (실제 브라우저)", () => {
     const { report } = scan(SITE_DIR, {}, { network: false, region: "kr" }, undefined, { live });
     const contrast = report.results.find((x) => x.id === "accessibility/color-contrast")!;
     expect(contrast.findings[0]!.detail).toMatch(/^p '흐린 글자' [\d.]+:1 \(기준 4\.5:1\)$/);
+    // 색 대비는 별도 의무(accessibility/color-contrast)가 다루므로 axe 요약에서 뺀다 (이중 감점 방지)
     const axe = report.results.find((x) => x.id === "accessibility/axe-summary")!;
-    expect(axe.findings.some((f) => /^color-contrast \d+개: /.test(f.detail ?? ""))).toBe(true);
+    expect(axe.findings.some((f) => (f.detail ?? "").startsWith("color-contrast"))).toBe(false);
+    expect(axe.findings.some((f) => /^button-name \d+개: /.test(f.detail ?? ""))).toBe(true);
+    // best-practice(region)는 판정에 넣지 않고 참고(모범 사례)로만
+    expect(axe.findings.some((f) => (f.detail ?? "").startsWith("region"))).toBe(false);
+    expect(report.advisories?.some((a) => a.rule === "region")).toBe(true);
+    // 같은 페이지 주소는 규칙이 여럿이어도 한 줄
+    const out = renderTerminal(report);
+    const axeLine = out.split("\n").find((l) => l.includes("위치:") && l.includes("button-name"))!;
+    expect(axeLine.split(`${site.url}/ `).length - 1).toBe(1);
     expect(report.options.livePages).toBe(live.pages.length);
   });
 

@@ -19,6 +19,7 @@ interface Report {
   results: Result[];               // 지식 베이스 순서대로, N/A 포함
   unsupported?: { name: string; kind: string }[];  // 지원 범위 밖 유형 (있으면 verdict = "reference")
   checklist?: ChecklistAnswer[];   // checklist 명령 결과가 있으면 첨부
+  advisories?: { rule: string; count: number; targets: string[]; url: string }[];  // 참고(모범 사례): WCAG A·AA가 아닌 axe 규칙, 판정 제외
   knowledge: { unverified: string[] };  // 적용된 의무 중 조문 미확인(article = TODO-확인필요)인 id (evidence-dsl.md 9장)
   disclaimer: string;
 }
@@ -131,6 +132,8 @@ interface Finding {
 
 - 어느 쪽인지는 증거 유형이 정한다. `falsy`·`text_absent`·`every`·`none`·`coverage`가 걸린 원소는 **있어서 문제**(`location`), `page_exists`·`page_text_contains`·`text_contains`·`truthy`가 실패한 것은 **없어서 문제**(`searched`).
 - `searched.routes`: 확인한 페이지 수 (`pages` 중 `source`가 `footer-link`가 아닌 것). `searched.footer`: 푸터 링크를 찾은 파일 (`footer_links`의 `file`, 중복 제거). `searched.texts`: 흔적을 찾아본 화면 텍스트 조각 수 (`all_text` 원소 수).
+- 같은 위치(파일:줄, 페이지 주소)의 결과는 한 줄로 묶고 내용을 `; `로 잇는다 (axe 규칙이 여럿이어도 페이지 주소는 한 번).
+- 글자 미리보기는 20자에서 자르고 끝에 `…`를 붙인다.
 - 푸터 파일이 없으면 "푸터 없음"으로 표시한다. `--live`에서는 6단계에서 "렌더링 페이지 N개"를 더한다.
 
 ## 6. 터미널 출력 배치

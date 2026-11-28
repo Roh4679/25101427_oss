@@ -17,6 +17,7 @@ import { BROWSER_ORDER, launchBrowser, loadLiveTools, type BrowserName } from ".
 import { crawl, type LiveResult } from "./rules/live/crawl.js";
 import { loadDefaultKnowledge, scan, TOOL_VERSION } from "./scan.js";
 import { collectFiles } from "./scanner/files.js";
+import { hashRoutes } from "./scanner/routes/code-routes.js";
 import { exitCodeOf } from "./score/index.js";
 import type { Report } from "./types.js";
 
@@ -84,7 +85,9 @@ async function runScan(dirArg: string | undefined, flags: ScanFlags): Promise<nu
   const config = loadConfig(flags.config ? resolve(flags.config) : join(root, "signoff.config.json"), Boolean(flags.config));
   const early: string[] = [];
   const audit = flags.network ? await auditDependencies(root, (m) => early.push(m)) : undefined;
-  const live = flags.live ? await renderLive(flags.live, Object.values(config.pages ?? {}).filter((v): v is string => Boolean(v)), flags.browser) : undefined;
+  // 설정 파일 pages + 정적 분석으로 찾은 해시 라우트(버튼으로만 바뀌는 화면 포함)를 직접 방문한다
+  const extra = flags.live ? [...Object.values(config.pages ?? {}).filter((v): v is string => Boolean(v)), ...hashRoutes(collectFiles(root))] : [];
+  const live = flags.live ? await renderLive(flags.live, extra, flags.browser) : undefined;
   const { report, warnings } = scan(root, config, { network: flags.network, region: flags.region ?? config.region ?? "kr" }, undefined, { live, audit });
 
   for (const w of [...early, ...warnings]) process.stderr.write(`경고: ${w}\n`);
