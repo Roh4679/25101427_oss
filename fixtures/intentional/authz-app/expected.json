@@ -1,20 +1,15 @@
 {
-  "fixture": "hash-router-app",
+  "fixture": "authz-app",
   "options": {
-    "mode": "live",
+    "mode": "static",
     "network": false,
     "region": "kr"
   },
-  "live_pages": [
-    "/",
-    "/#/rates",
-    "/#/about"
-  ],
   "results": {
     "accessibility/img-alt": "na",
-    "accessibility/color-contrast": "fail",
-    "accessibility/keyboard-form": "pass",
-    "accessibility/axe-summary": "pass",
+    "accessibility/color-contrast": "na",
+    "accessibility/keyboard-form": "na",
+    "accessibility/axe-summary": "na",
     "advertising/unsupported-claims": "pass",
     "advertising/fake-reviews": "na",
     "commerce/business-info": "na",
@@ -30,19 +25,22 @@
     "privacy/cookie-before-consent": "na",
     "privacy/minimal-collection": "na",
     "security/secret-exposure": "pass",
-    "security/db-access": "na",
+    "security/db-access": "pass",
     "security/dangerous-patterns": "pass",
-    "security/rls-open-write": "na",
+    "security/rls-open-write": "pass",
+    "security/authz-owner-check": "fail",
+    "security/authz-login-only": "needs_review",
+    "security/public-storage": "needs_review",
+    "security/privileged-functions": "needs_review",
+    "security/admin-api": "needs_review",
+    "security/idor": "needs_review",
     "security/dependencies": "na",
     "ux/terms-page": "pass",
     "ux/button-labels": "pass"
   },
-  "locations": {
-    "accessibility/color-contrast": [
-      "/#/rates"
-    ]
-  },
-  "verdict": "ready",
-  "blockers": [],
-  "score": 90
+  "verdict": "blocked",
+  "blockers": [
+    "security/authz-owner-check"
+  ],
+  "score": 59
 }

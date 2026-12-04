@@ -28,6 +28,12 @@
     "security/db-access": "na",
     "security/dangerous-patterns": "pass",
     "security/rls-open-write": "na",
+    "security/authz-owner-check": "na",
+    "security/authz-login-only": "na",
+    "security/public-storage": "na",
+    "security/privileged-functions": "na",
+    "security/admin-api": "na",
+    "security/idor": "na",
     "security/dependencies": "na",
     "ux/terms-page": "fail",
     "ux/button-labels": "pass"

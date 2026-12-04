@@ -152,11 +152,20 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | `public_keys_needing_restriction` | `{ name: string } & Loc[]` | `secrets` | `.env`의 변수 중 이름이 `services.yaml` `env_names.restricted`(Google Maps 키 등)에 맞는 것. 공개되지만 허용 도메인·API 제한이 필요한 키 | 5 |
 | `supabase_migrations` | `string[]` | `supabase` | `supabase/` 아래 `.sql` 파일 경로 (경로순) | 5 |
 | `supabase_tables_without_rls` | `{ table: string } & Loc[]` | `supabase` | 마이그레이션 SQL에서 `create table` 후 `enable row level security`가 없는 public 테이블. 여러 파일이면 경로순으로 읽어 마지막 상태(`disable`이 뒤에 오면 꺼짐) | 5 |
-| `supabase_open_policies` | `{ table: string; command: "select" \| "insert" \| "update" \| "delete" \| "all" } & Loc[]` | `supabase` | 마이그레이션 SQL의 `create policy` 중 `using (true)` 또는 `with check (true)`인 public 테이블 정책. `for`가 없으면 `all` | 5 |
+| `supabase_open_policies` | `{ table: string; command: "select" \| "insert" \| "update" \| "delete" \| "all" } & Loc[]` | `supabase` | 마이그레이션 SQL의 `create policy` 중 `using (true)` 또는 `with check (true)`인 public 테이블 정책. `for`가 없으면 `all`. `to authenticated`뿐인 정책은 "로그인한 누구나"라 제외하고 `authz_login_only`로 본다 | 5 |
 | `supabase_from_calls` | `Loc[]` | `supabase` | 코드에서 Supabase 클라이언트로 테이블을 읽고 쓰는 호출 (`.from("테이블")`). `@supabase/*`를 import하거나 `supabase` 식별자를 쓰는 파일만 | 5 |
 | `service_role_in_client` | `Loc[]` | `supabase` | 클라이언트 번들 대상 파일에서 service_role 키·변수 사용, 또는 `NEXT_PUBLIC_`·`VITE_` 변수 이름에 `SERVICE_ROLE` | 5 |
-| `firebase_open_rules` | `Loc[]` | `firebase` | `firestore.rules`, `storage.rules`, `database.rules.json`의 `if true` / `".read": true` | 5 |
+| `firebase_open_rules` | `Loc[]` | `firebase` | `firestore.rules`, `storage.rules`, `database.rules.json`의 `if true` / `".read": true`. `storage.rules`의 읽기 전용 `if true`는 제외하고 `public_storage_buckets`로 본다 | 5 |
 | `dangerous_patterns` | `{ kind: "eval" \| "dangerously_set_inner_html" \| "cors_wildcard" \| "unauth_api_route" } & Loc[]` | `patterns` / adapters/semgrep | 위험 패턴 위치 | 5 |
+| `firebase_rules_files` | `string[]` | `authz` | Firebase 규칙 파일 경로 (`firestore.rules`, `storage.rules`, `database.rules.json`). 권한 의무의 적용 조건 (정책을 볼 파일이 있는가) | 5 |
+| `authz_login_only` | `{ source: "supabase" \| "firebase"; target: string; command: "select" \| "insert" \| "update" \| "delete" \| "all" } & Loc[]` | `authz` | 로그인 여부만 확인하고 소유자를 비교하지 않는 규칙. Supabase: 정책 조건(수정·삭제·조회는 `using`, 추가는 `with check`)이 `auth.uid() is not null`·`auth.role() = 'authenticated'`뿐이거나, `to authenticated` + `true`. Firebase: `allow ...: if request.auth != null`(·`request.auth.uid != null`)뿐. `target`은 테이블 또는 바로 앞 `match` 경로. Firebase `read`·`get`·`list` → `select`, `create` → `insert`, `write` → `all` | 5 |
+| `firebase_owner_field_unchecked` | `{ field: string; target: string } & Loc[]` | `authz` | Firebase `allow update`·`write`가 `resource.data.<필드> == request.auth.uid`만 보고 `request.resource.data`는 보지 않음 (소유자 필드를 바꿔 문서를 가로챌 수 있음) | 5 |
+| `public_storage_buckets` | `{ name: string } & Loc[]` | `authz` | 공개 파일 저장소. 마이그레이션 SQL의 `insert into storage.buckets ...`에 `true`, 코드의 `createBucket("이름", { public: true })`, `storage.rules`의 읽기 전용 `if true`(`name`은 `match` 경로) | 5 |
+| `storage_calls` | `Loc[]` | `authz` | 코드에서 파일 저장소 사용 (`.storage.from(`, `getStorage(`) | 5 |
+| `storage_configs` | `string[]` | `authz` | 저장소 설정이 있는 파일: `storage.buckets`·`storage.objects`가 나오는 마이그레이션 SQL, `storage.rules` | 5 |
+| `privileged_sql` | `{ kind: "security_definer" \| "anon_grant"; name: string } & Loc[]` | `authz` | `security definer` 함수 중 본문에 `auth.uid()`·`auth.jwt()`·`auth.role()`이 없는 것 (`returns trigger` 제외), `grant insert·update·delete·truncate·all ... to anon` | 5 |
+| `admin_api_routes` | `{ role_checked: boolean } & Loc[]` | `authz` | 관리자 API: 경로에 `admin`이 있거나 `service_role`을 쓰는 API 라우트. `role_checked`: 역할·관리자 확인(`role`, `isAdmin`, `app_metadata` 등) 또는 서명·비밀값 확인(웹훅 `constructEvent`, `CRON_SECRET`)이 보임 | 5 |
+| `id_routes` | `{ param: string; owner_checked: boolean } & Loc[]` | `authz` | 주소로 ID를 받는 API 라우트(`[id]` 등, `[...slug]` 제외) 중 로그인을 확인하고 DB를 다루는 것. `owner_checked`: 조건에 소유자(`user_id`, `user.id`, `auth.uid()` 등)가 보임. 로그인 확인이 없는 라우트는 `dangerous_patterns`(`unauth_api_route`)가 본다 | 5 |
 
 
 클라이언트 번들 대상 파일 (`service_role_in_client`)

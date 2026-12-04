@@ -20,6 +20,7 @@ import { formsDetector } from "./rules/static/forms.js";
 import { imagesDetector } from "./rules/static/images.js";
 import { scriptsDetector } from "./rules/static/scripts.js";
 import { textDetector } from "./rules/static/text.js";
+import { authzDetector } from "./rules/static/authz.js";
 import { databaseDetector } from "./rules/static/database.js";
 import { patternsDetector } from "./rules/static/patterns.js";
 import { secretsDetector } from "./rules/static/secrets.js";
@@ -113,7 +114,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
 
   const detectors = [
     projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth, kb.authCalls), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector(kb.authCalls), scriptsDetector, imagesDetector,
-    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, patternsDetector,
+    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, authzDetector, patternsDetector,
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 

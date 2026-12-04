@@ -1,10 +1,20 @@
 {
   "fixture": "leaky-keys-app",
-  "options": { "mode": "static", "network": false, "region": "kr" },
+  "options": {
+    "mode": "static",
+    "network": false,
+    "region": "kr"
+  },
   "results": {
     "security/secret-exposure": "fail",
     "security/db-access": "na",
     "security/rls-open-write": "na",
+    "security/authz-owner-check": "na",
+    "security/authz-login-only": "na",
+    "security/public-storage": "na",
+    "security/privileged-functions": "na",
+    "security/admin-api": "na",
+    "security/idor": "na",
     "security/dangerous-patterns": "pass",
     "security/dependencies": "na",
     "privacy/policy-page": "na",
@@ -29,6 +39,8 @@
     "ux/button-labels": "needs_review"
   },
   "verdict": "blocked",
-  "blockers": ["security/secret-exposure"],
+  "blockers": [
+    "security/secret-exposure"
+  ],
   "score": 55
 }

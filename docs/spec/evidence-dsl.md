@@ -182,7 +182,13 @@ trace: ["개인정보처리방침", "privacy policy"]   # any_of와 같은 원�
 |---|---|---|---|---|---|---|---|
 | `security/secret-exposure` | SEC-01 | security | auto | 2·3·3 | 항상 | — | 5 |
 | `security/db-access` | SEC-02 | security | auto | 2·3·3 | `uses_supabase` 또는 `uses_firebase` | — | 5 |
-| `security/rls-open-write` | SEC-02 (누구나 수정·삭제) | security | auto (`confirmable`) | 2·3·2 | `uses_supabase` | — | 5 |
+| `security/rls-open-write` | SEC-02 (누구나 수정·삭제) | security | auto (`confirmable`) | 2·3·3 (2026-12-04 2·3·2에서 올림) | `uses_supabase` | — | 5 |
+| `security/authz-owner-check` | SEC-02 (로그인만 확인하는 수정·삭제) | security | auto | 2·3·3 | `supabase_migrations` 또는 `firebase_rules_files` (정책 파일이 없으면 N/A) | — | 권한 |
+| `security/authz-login-only` | SEC-02 (로그인만 확인하는 읽기·추가, Firebase 소유자 필드 바꿔치기) | security | semi | 2·3·2 | `supabase_migrations` 또는 `firebase_rules_files` | — | 권한 |
+| `security/public-storage` | SEC-02 (공개 Storage) | security | semi | 2·3·2 | `storage_calls`·`storage_configs`·`public_storage_buckets` 중 하나 | — | 권한 |
+| `security/privileged-functions` | SEC-02 (security definer·anon 권한) | security | semi | 2·3·2 | `supabase_migrations` | — | 권한 |
+| `security/admin-api` | SEC-03 (관리자 API 역할 확인) | security | semi | 2·3·2 | `admin_api_routes` | — | 권한 |
+| `security/idor` | SEC-03 (주소 ID 소유자 확인) | security | semi | 2·3·2 | `id_routes` | — | 권한 |
 | `security/dangerous-patterns` | SEC-03 | security | semi | 2·3·2 | 항상 | — | 5 |
 | `security/dependencies` | SEC-04 | security | auto | 2·3·2 | `dependency_audit` (네트워크 켬) | — | 7 |
 | `privacy/policy-page` | PRIV-01 | privacy | auto | 3·2·3 | `collects_personal_info` | — | 4 |

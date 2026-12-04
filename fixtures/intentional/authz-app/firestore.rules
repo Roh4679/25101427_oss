@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 문제 5: 로그인만 하면 누구의 메모든 쓰고 지울 수 있다
+    match /notes/{noteId} {
+      allow read: if request.auth.uid == resource.data.uid;
+      allow write: if request.auth != null;
+    }
+    // 문제 6: 기존 작성자만 확인해서, 작성자 필드를 바꿔 글을 가로챌 수 있다
+    match /posts/{postId} {
+      allow read: if request.auth.uid == resource.data.authorId;
+      allow create: if request.auth.uid == request.resource.data.authorId;
+      allow update: if request.auth.uid == resource.data.authorId;
+    }
+  }
+}

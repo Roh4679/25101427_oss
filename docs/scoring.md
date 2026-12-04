@@ -283,7 +283,7 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 |---|---|---|
 | T96 | `create policy ... for select using (true)` | `security/db-access` `needs_review` 0.5 (치명이지만 확실하지 않음 → 차단 없음). "누구나 읽거나 추가할 수 있는 정책" 안내 |
 | T97 | `for insert with check (true)` | T96과 같음 |
-| T98 | `for update using (true)` / `for delete using (true)` | `security/rls-open-write`(높음, auto) `fail` 0, 차단 없음. 메시지에 `confirmations: pass` 안내. `security/db-access`는 영향 없음 |
+| T98 | `for update using (true)` / `for delete using (true)` | `security/rls-open-write`(치명, auto) `fail` 0 → 차단 (2026-12-04 높음에서 올림). 메시지에 `confirmations: pass` 안내. `security/db-access`는 영향 없음 |
 | T99 | `for`가 없는 정책 (`all`) + `using (true)` | `security/rls-open-write` `fail` 0 |
 | T99a | T98 + `confirmations: { "security/rls-open-write": "pass" }` | `pass`, `confirmed` (auto지만 `confirmable: true`), 경고 없음 |
 | T100 | `using (auth.uid() = id)` (fixture `clean-app`), 주석 속 `using (true)`, 다른 스키마 | 열린 정책 아님 → `pass` |
@@ -357,3 +357,18 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T142 | best-practice 규칙(`region`) | axe 요약 판정에 넣지 않고 "참고 (모범 사례, 판정에 반영하지 않음)"로 표시. WCAG A·AA 태그 규칙(`button-name` 등)만 판정 |
 | T143 | 한 페이지에 axe 규칙 여러 개 | 위치에 페이지 주소는 한 번, 규칙은 `; `로 묶음 |
 | T144 | 20자보다 긴 글자 미리보기 | `'Rates By Exchange Ra…'` |
+
+**권한 검사 (2026-12-04, 실제 DB 접속 없음, fixture `authz-app`)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T145 | 수정·삭제·전부(`write`, `for all`)를 로그인만 확인 (`to authenticated using (true)`, `auth.uid() is not null`, Firebase `if request.auth != null`) | `security/authz-owner-check`(치명) `fail` → 차단. 메시지에 `confirmations: pass` 안내 |
+| T146 | 읽기·추가를 로그인만 확인 | `security/authz-login-only`(높음, semi) `needs_review`, 차단 없음 |
+| T147 | Firebase `allow update: if request.auth.uid == resource.data.authorId` (새 값 확인 없음) | `security/authz-login-only` `needs_review`, "request.resource.data" 안내 |
+| T148 | 공개 버킷 (`storage.buckets` `public = true`, `createBucket(..., { public: true })`, `storage.rules` 읽기 `if true`) / 설정 없이 `.storage.from()` | `security/public-storage` `needs_review` / "대시보드에서 버킷 공개 여부 확인" |
+| T149 | `auth.uid()` 확인 없는 `security definer` 함수, `grant insert ... to anon` | `security/privileged-functions` `needs_review`. 트리거 함수(`returns trigger`)는 제외 |
+| T150 | `/admin` 아래 API·`service_role`을 쓰는 API에 역할 확인 없음 | `security/admin-api` `needs_review`. 웹훅 서명 확인(`constructEvent`)은 통과 |
+| T151 | `[id]` API가 로그인만 확인하고 조건에 소유자 없음 | `security/idor` `needs_review`. ID 없는 라우트·DB를 안 쓰는 라우트는 대상 아님(`na`) |
+| T152 | `confirmations`에 `security/authz-owner-check`·`security/authz-login-only` `pass` | `pass`, `confirmed`, 경고 없음 |
+| T153 | Supabase·Firebase를 쓰지만 마이그레이션 SQL·규칙 파일이 없음 (fixture `oauth-login-app`) | `security/authz-owner-check`·`security/authz-login-only` `na` (정책을 보지 않았는데 `pass`로 오해하지 않게). 대시보드 확인 안내는 `security/db-access`만 |
+| T154 | `storage.rules`의 `allow write: if true`, `allow read, write: if true`, 조건 없는 `allow create;` | `firebase_open_rules` → `security/db-access` 치명 `fail` → 차단. 읽기 전용(`read`·`get`·`list`) `if true`만 `security/public-storage` 확인 필요 |

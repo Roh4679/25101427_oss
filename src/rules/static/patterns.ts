@@ -11,9 +11,9 @@ const PATTERNS: { kind: Kind; re: RegExp }[] = [
   { kind: "cors_wildcard", re: /Access-Control-Allow-Origin["']?\s*[,:]\s*["']\*["']|\borigin\s*:\s*["']\*["']/g },
 ];
 
-const API_ROUTE = /(?:^|\/)(?:pages\/api\/.+|app\/(?:.+\/)?route)\.[jt]sx?$/;
+export const API_ROUTE = /(?:^|\/)(?:pages\/api\/.+|app\/(?:.+\/)?route)\.[jt]sx?$/;
 // 인증 확인으로 볼 수 있는 호출·단어
-const AUTH_CHECK = /getUser\s*\(|getSession\s*\(|getServerSession\s*\(|\bauth\s*\(\s*\)|currentUser\s*\(|verify(?:Id)?Token\s*\(|jwt\.verify\s*\(|\bauthorization\b|withAuth\b|requireAuth\b|clerkClient|getToken\s*\(/i;
+export const AUTH_CHECK = /getUser\s*\(|getSession\s*\(|getServerSession\s*\(|\bauth\s*\(\s*\)|currentUser\s*\(|verify(?:Id)?Token\s*\(|jwt\.verify\s*\(|\bauthorization\b|withAuth\b|requireAuth\b|clerkClient|getToken\s*\(/i;
 
 export const patternsDetector: Detector = {
   id: "patterns",

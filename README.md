@@ -32,7 +32,7 @@ expo-app     ⚠️ 지원 범위 밖: 모바일 앱 (React Native, Expo)
              종합 점수   64 / 100   ℹ️ 참고용 (판정 없음)
 ```
 
-그 밖의 fixture: `consent-label-app`, `leaky-keys-app`, `shop-app`, `oauth-login-app`. JSON으로 보려면 `npm run demo -- clean-app --json`.
+그 밖의 fixture: `consent-label-app`, `leaky-keys-app`, `shop-app`, `oauth-login-app`, `hash-router-app`, `authz-app`(권한 검사). JSON으로 보려면 `npm run demo -- clean-app --json`.
 
 ## 3. 내 프로젝트 정적 검사
 
@@ -144,6 +144,8 @@ npm run lint
 npm test               # 단위 테스트 (실제 브라우저·git 테스트 포함, 네트워크 없음)
 npm run test:fixtures  # fixture 골든 테스트 (정답지 expected.json과 비교)
 ```
+
+Windows에서는 테스트를 **PowerShell에서 실행**하세요. Git Bash에서는 현재 폴더의 드라이브 문자가 `c:`·`C:`로 달라져 vitest가 같은 모듈을 두 번 불러오고, 모든 테스트가 `Cannot read properties of undefined (reading 'config')`로 실패합니다.
 
 문서: [기획서](vibe-signoff_기획서.md), [명세](docs/spec/), [점수 모델](docs/scoring.md), [오픈소스 사용 내역](docs/sources.md).
 

@@ -1,10 +1,20 @@
 {
   "fixture": "clean-app",
-  "options": { "mode": "static", "network": false, "region": "kr" },
+  "options": {
+    "mode": "static",
+    "network": false,
+    "region": "kr"
+  },
   "results": {
     "security/secret-exposure": "pass",
     "security/db-access": "pass",
     "security/rls-open-write": "pass",
+    "security/authz-owner-check": "pass",
+    "security/authz-login-only": "pass",
+    "security/public-storage": "na",
+    "security/privileged-functions": "pass",
+    "security/admin-api": "na",
+    "security/idor": "na",
     "security/dangerous-patterns": "pass",
     "security/dependencies": "na",
     "privacy/policy-page": "pass",

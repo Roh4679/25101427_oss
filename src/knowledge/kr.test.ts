@@ -21,7 +21,7 @@ const POLICY_TEXT =
 const privacy = (text?: string): PageRoute => ({ path: "/privacy", source: "file-route", ...(text ? { text } : {}) });
 
 describe("knowledge/kr 항목별 통과·실패", () => {
-  it("로드되고, 4~7단계 의무 25개가 있다", () => {
+  it("로드되고, 의무 31개가 있다", () => {
     expect(KB.obligations.map((o) => o.id).sort()).toEqual([
       "accessibility/axe-summary",
       "accessibility/color-contrast",
@@ -41,9 +41,15 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       "privacy/overseas-transfer",
       "privacy/policy-contents",
       "privacy/policy-page",
+      "security/admin-api",
+      "security/authz-login-only",
+      "security/authz-owner-check",
       "security/dangerous-patterns",
       "security/db-access",
       "security/dependencies",
+      "security/idor",
+      "security/privileged-functions",
+      "security/public-storage",
       "security/rls-open-write",
       "security/secret-exposure",
       "ux/button-labels",
@@ -164,7 +170,7 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(status({ ...base, supabase_open_policies: [{ table: "posts", command: "update" }] })["security/db-access"]!.status).toBe("pass");
   });
 
-  it("T98·T99 security/rls-open-write: 수정·삭제·전부 using (true) → 실패 0점, 높음 등급이라 차단 없음", () => {
+  it("T98·T99 security/rls-open-write: 수정·삭제·전부 using (true) → 실패 0점, 치명 등급이라 차단 (2026-12-04 높음→치명)", () => {
     const run = (facts: Record<string, unknown>, config: Config = {}) => {
       const map = new Map(Object.entries({ scan_mode: "static", uses_supabase: true, ...facts }));
       const evals = new Map(KB.obligations.map((o) => [o.id, evaluate(o, map, "static", KB.labels)]));
@@ -172,8 +178,9 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       return { r: results.find((x) => x.id === "security/rls-open-write")!, blocked: results.some((x) => x.grade === "critical" && x.status === "fail"), warnings };
     };
     for (const command of ["update", "delete", "all"]) {
-      const { r } = run({ supabase_open_policies: [{ table: "posts", command, file: "1.sql", line: 5 }] });
-      expect(r, command).toMatchObject({ status: "fail", score: 0, grade: "high", findings: [{ location: { file: "1.sql", line: 5 } }] });
+      const { r, blocked } = run({ supabase_open_policies: [{ table: "posts", command, file: "1.sql", line: 5 }] });
+      expect(r, command).toMatchObject({ status: "fail", score: 0, grade: "critical", findings: [{ location: { file: "1.sql", line: 5 } }] });
+      expect(blocked).toBe(true);
       expect(r.fix).toContain('"security/rls-open-write": "pass"');
     }
     expect(run({ supabase_open_policies: [{ table: "posts", command: "select" }] }).r.status).toBe("pass");
@@ -187,6 +194,97 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     const { results, warnings } = buildResults(KB.obligations, evals, { confirmations: { "security/rls-open-write": "pass" } }, "static");
     expect(results.find((x) => x.id === "security/rls-open-write")).toMatchObject({ status: "pass", confirmed: true });
     expect(warnings.join()).not.toContain("rls-open-write");
+  });
+
+  describe("권한 검사 (2026-12-04)", () => {
+    const SB = { uses_supabase: true, supabase_migrations: ["1.sql"] };
+    const lo = (command: string, source = "supabase") => ({ source, target: "orders", command, file: "1.sql", line: 3 });
+    const blocked = (rs: Record<string, Result>) => Object.values(rs).some((x) => x.grade === "critical" && x.status === "fail");
+
+    it("authz-owner-check: 로그인만 확인하는 수정·삭제·전부 → 치명 실패(차단), confirmations 안내 / 본인 조건뿐 → 통과", () => {
+      for (const command of ["update", "delete", "all"]) {
+        const rs = status({ ...SB, authz_login_only: [lo(command)] });
+        expect(rs["security/authz-owner-check"], command).toMatchObject({ status: "fail", grade: "critical", findings: [{ location: { file: "1.sql", line: 3 } }] });
+        expect(blocked(rs)).toBe(true);
+        expect(rs["security/authz-owner-check"]!.fix).toContain('"security/authz-owner-check": "pass"');
+      }
+      expect(status({ uses_firebase: true, firebase_rules_files: ["firestore.rules"], authz_login_only: [lo("all", "firebase")] })["security/authz-owner-check"]!.status).toBe("fail");
+      expect(status({ ...SB, authz_login_only: [lo("select"), lo("insert")] })["security/authz-owner-check"]!.status).toBe("pass");
+      expect(status({ ...SB, authz_login_only: [] })["security/authz-owner-check"]!.status).toBe("pass");
+      expect(status({})["security/authz-owner-check"]!.status).toBe("na");
+    });
+
+    it("authz-login-only: 로그인만 확인하는 읽기·추가, 소유자 필드 바꿔치기 → 확인 필요(높음, 차단 없음) / 없으면 통과", () => {
+      for (const command of ["select", "insert"]) {
+        const rs = status({ ...SB, authz_login_only: [lo(command)] });
+        expect(rs["security/authz-login-only"], command).toMatchObject({ status: "needs_review", grade: "high", findings: [{ location: { file: "1.sql", line: 3 } }] });
+        expect(blocked(rs)).toBe(false);
+      }
+      const transfer = status({ uses_firebase: true, firebase_rules_files: ["firestore.rules"], firebase_owner_field_unchecked: [{ field: "authorId", target: "/posts/{id}", file: "firestore.rules", line: 2 }] });
+      expect(transfer["security/authz-login-only"]).toMatchObject({ status: "needs_review", findings: [{ location: { file: "firestore.rules", line: 2 } }] });
+      expect(transfer["security/authz-login-only"]!.findings[0]!.message).toContain("request.resource.data");
+      expect(status({ ...SB, authz_login_only: [lo("update")] })["security/authz-login-only"]!.status).toBe("pass");
+      expect(status({})["security/authz-login-only"]!.status).toBe("na");
+    });
+
+    it("SQL·규칙 파일이 없으면 정책을 볼 수 없으므로 authz 두 의무는 N/A (pass로 오해하지 않게, 대시보드 안내는 db-access만)", () => {
+      for (const facts of [{ uses_supabase: true, supabase_migrations: [] }, { uses_firebase: true, firebase_rules_files: [] }, { uses_supabase: true }]) {
+        const rs = status(facts);
+        expect(rs["security/authz-owner-check"]!.status, JSON.stringify(facts)).toBe("na");
+        expect(rs["security/authz-login-only"]!.status, JSON.stringify(facts)).toBe("na");
+      }
+      const dash = status({ uses_supabase: true, supabase_migrations: [], supabase_from_calls: [{ file: "a.ts", line: 1 }] });
+      expect(dash["security/db-access"]!.status).toBe("needs_review");
+      expect(dash["security/authz-owner-check"]!.status).toBe("na");
+      // 규칙 파일이 있으면 적용된다 (문제 없으면 pass)
+      expect(status({ uses_firebase: true, firebase_rules_files: ["firestore.rules"], authz_login_only: [] })["security/authz-owner-check"]!.status).toBe("pass");
+    });
+
+    it("Firebase 쓰기가 열린 규칙(write·read, write: if true)은 db-access 치명 실패 → 차단 (storage.rules 포함)", () => {
+      const rs = status({ uses_firebase: true, firebase_rules_files: ["storage.rules"], firebase_open_rules: [{ file: "storage.rules", line: 2 }] });
+      expect(rs["security/db-access"]).toMatchObject({ status: "fail", grade: "critical", findings: [{ location: { file: "storage.rules", line: 2 } }] });
+      expect(blocked(rs)).toBe(true);
+    });
+
+    it("public-storage: 공개 버킷 → 확인 필요 / 설정 없이 storage 호출 → 대시보드 확인 필요 / 비공개 설정만 → 통과 / storage 안 씀 → N/A", () => {
+      const pub = status({ ...SB, storage_configs: ["1.sql"], public_storage_buckets: [{ name: "avatars", file: "1.sql", line: 1 }] })["security/public-storage"]!;
+      expect(pub).toMatchObject({ status: "needs_review", grade: "high", findings: [{ location: { file: "1.sql", line: 1 } }] });
+      const dash = status({ uses_supabase: true, storage_calls: [{ file: "a.ts", line: 1 }], storage_configs: [] })["security/public-storage"]!;
+      expect(dash.status).toBe("needs_review");
+      expect(dash.findings[0]!.message).toContain("대시보드에서 버킷 공개 여부");
+      expect(status({ ...SB, storage_calls: [{ file: "a.ts", line: 1 }], storage_configs: ["1.sql"], public_storage_buckets: [] })["security/public-storage"]!.status).toBe("pass");
+      expect(status(SB)["security/public-storage"]!.status).toBe("na");
+    });
+
+    it("privileged-functions: auth 확인 없는 security definer·anon 쓰기 권한 → 확인 필요 / 없으면 통과 / SQL 없음 → N/A", () => {
+      const r = status({ ...SB, privileged_sql: [{ kind: "security_definer", name: "delete_order", file: "1.sql", line: 9 }] })["security/privileged-functions"]!;
+      expect(r).toMatchObject({ status: "needs_review", grade: "high", findings: [{ location: { file: "1.sql", line: 9 } }] });
+      expect(status({ ...SB, privileged_sql: [] })["security/privileged-functions"]!.status).toBe("pass");
+      expect(status({ uses_supabase: true, supabase_migrations: [] })["security/privileged-functions"]!.status).toBe("na");
+    });
+
+    it("admin-api: 역할 확인 없는 관리자 API → 확인 필요 / 역할 확인 → 통과 / 관리자 API 없음 → N/A", () => {
+      const at = { file: "app/api/admin/route.ts", line: 1 };
+      expect(status({ admin_api_routes: [{ role_checked: false, ...at }] })["security/admin-api"]).toMatchObject({ status: "needs_review", findings: [{ location: at }] });
+      expect(status({ admin_api_routes: [{ role_checked: true, ...at }] })["security/admin-api"]!.status).toBe("pass");
+      expect(status({ admin_api_routes: [] })["security/admin-api"]!.status).toBe("na");
+    });
+
+    it("idor: ID로 조회하는데 소유자 조건 없음 → 확인 필요 / 소유자 조건 → 통과 / 대상 라우트 없음 → N/A", () => {
+      const at = { file: "app/api/orders/[id]/route.ts", line: 1 };
+      expect(status({ id_routes: [{ param: "id", owner_checked: false, ...at }] })["security/idor"]).toMatchObject({ status: "needs_review", findings: [{ location: at }] });
+      expect(status({ id_routes: [{ param: "id", owner_checked: true, ...at }] })["security/idor"]!.status).toBe("pass");
+      expect(status({ id_routes: [] })["security/idor"]!.status).toBe("na");
+    });
+
+    it("의도한 공유는 confirmations: pass로 푼다 (확인 필요 항목도)", () => {
+      const map = new Map<string, unknown>([["uses_supabase", true], ["supabase_migrations", ["1.sql"]], ["authz_login_only", [lo("update"), lo("select")]]]);
+      const evals = new Map(KB.obligations.map((o) => [o.id, evaluate(o, map, "static", KB.labels)]));
+      const confirmations = { "security/authz-owner-check": "pass", "security/authz-login-only": "pass" } as const;
+      const { results, warnings } = buildResults(KB.obligations, evals, { confirmations }, "static");
+      for (const id of Object.keys(confirmations)) expect(results.find((x) => x.id === id), id).toMatchObject({ status: "pass", confirmed: true });
+      expect(warnings).toEqual([]);
+    });
   });
 
   describe("7단계 의무 통과·실패", () => {

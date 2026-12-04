@@ -3,7 +3,8 @@ import type { Detector, Loc, SourceFile } from "../../types.js";
 
 // DB 접근 권한 (docs/spec/facts.md 6장): Supabase 마이그레이션·RLS·.from() 호출·service_role, Firebase 규칙
 
-const stripSql = (sql: string) => sql.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+export const stripSql = (sql: string) => sql.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+export const isMigration = (path: string) => /^supabase\/.*\.sql$/.test(path) || /(?:^|\/)supabase\/migrations\/.*\.sql$/.test(path);
 // public 스키마(또는 스키마 생략) 테이블 이름. "Quoted" 이름은 따옴표를 뗀다.
 const TABLE = String.raw`(?:(?:"?public"?)\.)?"?([A-Za-z_][\w]*)"?`;
 const CREATE = new RegExp(String.raw`\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?(?:(?:"?(\w+)"?)\.)?"?([A-Za-z_]\w*)"?`, "gi");
@@ -11,21 +12,60 @@ const RLS = new RegExp(String.raw`\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s
 
 // create policy "이름" on [public.]테이블 [as permissive] [for 명령] [to 역할] [using (...)] [with check (...)];
 const POLICY = new RegExp(String.raw`\bcreate\s+policy\s+(?:"[^"]*"|\w+)\s+on\s+(?:(?:"?(\w+)"?)\.)?"?([A-Za-z_]\w*)"?([^;]*);`, "gi");
-const OPEN_CLAUSE = /\busing\s*\(\s*true\s*\)|\bwith\s+check\s*\(\s*true\s*\)/i;
 
 export type PolicyCommand = "select" | "insert" | "update" | "delete" | "all";
+export interface Policy extends Loc {
+  table: string;
+  command: PolicyCommand;
+  authenticatedOnly: boolean; // to authenticated (로그인한 사용자만)
+  using?: string;
+  check?: string;
+}
 
-// 조건이 true뿐인 정책 = 누구나 그 명령을 쓸 수 있다
-export function openPolicies(migrations: SourceFile[]): ({ table: string; command: PolicyCommand } & Loc)[] {
+// using (...) / with check (...)의 괄호 안 (괄호 짝을 맞춘다)
+function clause(rest: string, kw: RegExp): string | undefined {
+  const m = kw.exec(rest);
+  if (!m) return undefined;
+  let depth = 0;
+  for (let i = m.index + m[0].length - 1; i < rest.length; i++) {
+    if (rest[i] === "(") depth++;
+    else if (rest[i] === ")" && --depth === 0) return rest.slice(m.index + m[0].length, i).trim();
+  }
+  return undefined;
+}
+
+// public 테이블 정책 (주석 제외)
+export function policies(migrations: SourceFile[]): Policy[] {
   return migrations.flatMap((f) => {
     const sql = stripSql(f.content ?? "");
     const line = lineIndex(sql);
     return [...sql.matchAll(POLICY)].flatMap((m) => {
-      if ((m[1] ?? "public").toLowerCase() !== "public" || !OPEN_CLAUSE.test(m[3]!)) return [];
-      const command = (m[3]!.match(/\bfor\s+(select|insert|update|delete|all)\b/i)?.[1]?.toLowerCase() ?? "all") as PolicyCommand;
-      return [{ table: m[2]!.toLowerCase(), command, file: f.path, line: line(m.index) }];
+      if ((m[1] ?? "public").toLowerCase() !== "public") return [];
+      const rest = m[3]!;
+      const command = (rest.match(/\bfor\s+(select|insert|update|delete|all)\b/i)?.[1]?.toLowerCase() ?? "all") as PolicyCommand;
+      const roles = rest.match(/\bto\s+([\w\s,]+?)(?=\s+(?:using|with)\b|\s*$)/i)?.[1]?.split(",").map((r) => r.trim().toLowerCase());
+      const using = clause(rest, /\busing\s*\(/i);
+      const check = clause(rest, /\bwith\s+check\s*\(/i);
+      return [
+        {
+          table: m[2]!.toLowerCase(),
+          command,
+          authenticatedOnly: roles?.length === 1 && roles[0] === "authenticated",
+          ...(using !== undefined ? { using } : {}),
+          ...(check !== undefined ? { check } : {}),
+          file: f.path,
+          line: line(m.index),
+        },
+      ];
     });
   });
+}
+
+// 조건이 true뿐인 정책 = 누구나 그 명령을 쓸 수 있다. to authenticated면 "로그인한 누구나"라 authz_login_only가 본다.
+export function openPolicies(migrations: SourceFile[]): ({ table: string; command: PolicyCommand } & Loc)[] {
+  return policies(migrations)
+    .filter((p) => !p.authenticatedOnly && [p.using, p.check].some((c) => c !== undefined && /^true$/i.test(c)))
+    .map(({ table, command, file, line }) => ({ table, command, file, line }));
 }
 
 export function tablesWithoutRls(migrations: SourceFile[]): ({ table: string } & Loc)[] {
@@ -59,13 +99,20 @@ const PUBLIC_SERVICE_ROLE = /\b(?:NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_)\w*
 const USES_SUPABASE = /@supabase\/|\bsupabase\b/;
 const FROM_CALL = /\.from\(\s*["'`]/g;
 
+export const stripRulesComments = (src: string) => src.replace(/\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, " "));
+const READ_OPS = /^(?:read|get|list)$/;
+
 function firebaseOpenRules(f: SourceFile): Loc[] {
   const src = f.content ?? "";
   const line = lineIndex(src);
   if (/(?:^|\/)(?:firestore|storage)\.rules$/.test(f.path)) {
-    const code = src.replace(/\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, " "));
+    const code = stripRulesComments(src);
+    // storage.rules의 읽기 전용 공개는 공개 Storage(public_storage_buckets)로 본다 (파일 공개는 의도일 수 있다)
+    const storage = f.path.endsWith("storage.rules");
     // allow read, write: if true;  또는 조건 없이 allow read;
-    return [...code.matchAll(/\ballow\s+[\w\s,]+?(?::\s*if\s+true\s*;|;)/g)].map((m) => ({ file: f.path, line: line(m.index) }));
+    return [...code.matchAll(/\ballow\s+([\w\s,]+?)(?::\s*if\s+true\s*;|;)/g)]
+      .filter((m) => !(storage && m[1]!.split(",").every((op) => READ_OPS.test(op.trim()))))
+      .map((m) => ({ file: f.path, line: line(m.index) }));
   }
   if (/(?:^|\/)database\.rules\.json$/.test(f.path)) {
     return [...src.matchAll(/"\.(?:read|write)"\s*:\s*(?:true|"true")/g)].map((m) => ({ file: f.path, line: line(m.index) }));
@@ -76,7 +123,7 @@ function firebaseOpenRules(f: SourceFile): Loc[] {
 export const databaseDetector: Detector = {
   id: "database",
   detect(ctx) {
-    const migrations = ctx.files.filter((f) => /^supabase\/.*\.sql$/.test(f.path) || /(?:^|\/)supabase\/migrations\/.*\.sql$/.test(f.path));
+    const migrations = ctx.files.filter((f) => isMigration(f.path));
     const pkg = ctx.files.find((f) => f.path === "package.json")?.content ?? "";
     const next = /"next"\s*:/.test(pkg);
     const code = ctx.files.filter((f) => f.content !== undefined && isCodeFile(f.path));
