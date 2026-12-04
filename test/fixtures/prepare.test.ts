@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readGit } from "../../src/adapters/git.js";
 import { scan } from "../../src/scan.js";
-import { fixtureKeys, prepareFixture } from "./prepare.js";
+import { confirmedFixtures, fixtureKeys, prepareFixture } from "./prepare.js";
 
 const fixture = (name: string) => join(import.meta.dirname, "../../fixtures/intentional", name);
 
@@ -20,6 +21,26 @@ describe("데모 출력의 위치가 실제 문제 줄을 가리킨다", () => {
       ".env:1 VITE_OPENAI_API_KEY=sk-p****",
       "src/main.js:3 OPENAI_API_KEY=sk-p****",
     ]);
+  });
+});
+
+describe("자연 발생 fixture: 정답지 확정 전에는 실행하지 않는다 (사용자 결정 2026-12-05)", () => {
+  // 사용자가 정답을 다 붙이기 전에 도구 결과를 보면 안 된다 (평가 오염)
+  const natural = (files: Record<string, string>) => {
+    const dir = join(mkdtempSync(join(tmpdir(), "vs-nat-")), "fixtures", "natural", "some-app");
+    mkdirSync(dir, { recursive: true });
+    for (const [f, c] of Object.entries(files)) writeFileSync(join(dir, f), c);
+    return dir;
+  };
+  it("expected.json이 없으면 준비를 거부한다 (초안 expected.draft.json만 있어도)", () => {
+    expect(() => prepareFixture(natural({ "index.html": "<p>x</p>" }))).toThrow(/정답지가 확정되지 않은 자연 발생 fixture/);
+    expect(() => prepareFixture(natural({ "index.html": "<p>x</p>", "expected.draft.json": "{}" }))).toThrow(/정답지가 확정되지 않은/);
+  });
+  it("expected.json이 있으면 준비한다, 목록 함수도 확정된 앱만", () => {
+    const dir = natural({ "index.html": "<p>x</p>", "expected.json": "{}" });
+    expect(() => prepareFixture(dir)).not.toThrow();
+    mkdirSync(join(dir, "..", "draft-app"));
+    expect(confirmedFixtures(join(dir, ".."))).toEqual([dir]);
   });
 });
 

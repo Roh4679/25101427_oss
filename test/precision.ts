@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadDefaultKnowledge, scan } from "../src/scan.js";
 import { gradeOf } from "../src/score/index.js";
-import { prepareFixture } from "./fixtures/prepare.js";
+import { confirmedFixtures, prepareFixture } from "./fixtures/prepare.js";
 
 // 의무별 정밀도 (docs/plans/precision-redesign.md 5장). 자연 발생 fixture(fixtures/natural)로만 계산한다.
 // 의도적 fixture와 오탐 모음집은 넣지 않는다 (사용자 결정 2026-12-05).
@@ -32,7 +32,8 @@ export function measure(pairs: Pair[], blockable: Set<string>): Row[] {
 
 function main() {
   const dir = join(import.meta.dirname, "../fixtures/natural");
-  const apps = existsSync(dir) ? readdirSync(dir).filter((n) => existsSync(join(dir, n, "expected.json"))) : [];
+  // 정답지가 확정된 앱만 (확정 전 앱은 실행하지 않는다, prepare.ts)
+  const apps = confirmedFixtures(dir);
   if (apps.length === 0) {
     console.log("자연 발생 fixture(fixtures/natural/*/expected.json)가 없어 정밀도를 계산하지 않았습니다.");
     return;
@@ -41,9 +42,9 @@ function main() {
   // 차단 가능 = 치명 등급 (확실한 실패면 차단)
   const blockable = new Set(kb.obligations.filter((o) => gradeOf(o.factors.L * o.factors.I * o.factors.P) === "critical").map((o) => o.id));
   const pairs: Pair[] = apps.flatMap((name) => {
-    const expected = JSON.parse(readFileSync(join(dir, name, "expected.json"), "utf8")) as { options: { mode: string; network: boolean; region: "kr" | "global" }; results: Record<string, string> };
+    const expected = JSON.parse(readFileSync(join(name, "expected.json"), "utf8")) as { options: { mode: string; network: boolean; region: "kr" | "global" }; results: Record<string, string> };
     if (expected.options.mode !== "static") return [];
-    const { report } = scan(prepareFixture(join(dir, name)), {}, { network: expected.options.network, region: expected.options.region }, kb);
+    const { report } = scan(prepareFixture(name), {}, { network: expected.options.network, region: expected.options.region }, kb);
     return report.results.flatMap((r) => (r.id in expected.results ? [{ id: r.id, actual: r.status, expected: expected.results[r.id]! }] : []));
   });
   console.log(`자연 발생 fixture ${apps.length}개 (정적 모드만)\n`);

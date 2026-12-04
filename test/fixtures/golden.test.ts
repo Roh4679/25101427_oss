@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { scan } from "../../src/scan.js";
-import { prepareFixture } from "./prepare.js";
+import { confirmedFixtures, prepareFixture } from "./prepare.js";
 
 // 골든 테스트 비교 규칙: fixtures/README.md
 const expectedSchema = z
@@ -18,12 +18,10 @@ const expectedSchema = z
   .strict();
 
 const ROOT = join(import.meta.dirname, "../../fixtures");
-const fixtureDirs = ["intentional", "natural"].flatMap((group) => {
-  const dir = join(ROOT, group);
-  return existsSync(dir) ? readdirSync(dir).map((name) => join(dir, name)) : [];
-});
+// 정답지가 확정된 앱만 (자연 발생 fixture는 확정 전에 실행하지 않는다, prepare.ts)
+const fixtureDirs = ["intentional", "natural"].flatMap((group) => confirmedFixtures(join(ROOT, group)));
 
-for (const dir of fixtureDirs.filter((d) => existsSync(join(d, "expected.json")))) {
+for (const dir of fixtureDirs) {
   const expected = expectedSchema.parse(JSON.parse(readFileSync(join(dir, "expected.json"), "utf8")));
   if (expected.options.mode === "live") continue; // --live는 6단계
 
@@ -56,5 +54,5 @@ for (const dir of fixtureDirs.filter((d) => existsSync(join(d, "expected.json"))
 }
 
 it("확정된 정답지가 하나 이상 있다", () => {
-  expect(fixtureDirs.some((d) => existsSync(join(d, "expected.json")))).toBe(true);
+  expect(fixtureDirs.length).toBeGreaterThan(0);
 });

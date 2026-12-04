@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { fakeKey } from "../fake-key.js";
 
@@ -30,7 +30,17 @@ export function fixtureKeys(dir: string): Record<string, string> {
 // fixture 앱이 아닌 파일 (정답지·준비 파일)
 const NOT_APP = new Set(["fixture.setup.json", "expected.json", "expected.draft.json"]);
 
+// 자연 발생 fixture는 정답지(expected.json)가 확정된 앱만 실행한다 (사용자 결정 2026-12-05).
+// 사용자가 정답을 다 붙이기 전에 도구 결과를 보면 평가가 오염된다. 모든 자동 실행이 이 함수를 거친다.
+const isNatural = (dir: string) => /[\\/]fixtures[\\/]natural[\\/]/.test(resolve(dir));
+
+// group 폴더(fixtures/intentional, fixtures/natural) 안에서 정답지가 확정된 앱 폴더
+export const confirmedFixtures = (group: string): string[] =>
+  existsSync(group) ? readdirSync(group).map((n) => join(group, n)).filter((d) => existsSync(join(d, "expected.json"))) : [];
+
 export function prepareFixture(dir: string): string {
+  if (isNatural(dir) && !existsSync(join(dir, "expected.json")))
+    throw new Error(`정답지가 확정되지 않은 자연 발생 fixture는 실행하지 않습니다: ${basename(dir)} (expected.json을 확정한 뒤 실행)`);
   const root = join(mkdtempSync(join(tmpdir(), "vs-fixture-")), basename(dir));
   cpSync(dir, root, { recursive: true, filter: (src) => !NOT_APP.has(basename(src)) });
 

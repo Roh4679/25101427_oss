@@ -100,6 +100,7 @@ docs/               knowledge-guide.md, scoring.md
   - 의도적 fixture를 새로 만들 때는 앱 코드와 함께 `expected.json` **초안**을 `expected.draft.json`으로 만들고, 사용자가 검토해 `expected.json`으로 확정한다.
   - 골든 테스트가 실패하면 정답지가 아니라 **코드를 고친다.** 정답지가 틀렸다고 판단되면 수정하지 말고 이유를 설명한 뒤 사용자에게 묻는다.
 - `fixtures/natural/`의 앱 코드는 수정하지 않는다. 실제 바이브코딩 결과물 그대로여야 평가 의미가 있다.
+- `fixtures/natural/`에서 정답지(`expected.json`)가 확정되지 않은 앱은 골든 테스트·`npm run precision`·데모 등 **어떤 자동 실행에도 넣지 않고, 직접 scan하지도 않는다** (사용자가 정답을 다 붙이기 전에 도구 결과를 보면 평가가 오염된다, 2026-12-05). `prepareFixture`가 거부한다.
 - 의도적 fixture에 문제를 심을 때는 `fixtures/intentional/<name>/README.md`에 심은 문제 목록을 적는다.
 - `fixtures/intentional/clean-app`은 오탐 측정용이다. 여기서 경고가 나오면 회귀로 본다.
 - 점수 모델은 N/A 정규화, 차단 규칙(상한 59점), 완화 규칙(`--live` 없이 페이지를 못 찾은 치명 항목은 "확인 필요"), 경계값(70, 90점), 종료 코드를 반드시 테스트한다.

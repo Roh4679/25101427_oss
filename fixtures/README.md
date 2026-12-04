@@ -5,6 +5,8 @@
 | `intentional/` | Claude Code | 사용자 (`expected.draft.json` → 검토 → `expected.json`) |
 | `natural/` | 다른 AI 코딩 도구로 평범하게 만든 앱 (**코드 수정 금지**) | 사용자 |
 
+자연 발생 앱은 정답지(`expected.json`)를 확정하기 전에는 어떤 자동 실행(골든 테스트, `npm run precision`, 데모)에도 넣지 않는다. `test/fixtures/prepare.ts`의 `prepareFixture`가 거부하고, 목록은 `confirmedFixtures`로만 만든다 (2026-12-05).
+
 ## 의도적 가짜 키
 
 `fixtures/`의 `.env`와 소스에 들어가는 키는 **탐지 규칙을 시험하려고 일부러 넣는 가짜 값**이다.
