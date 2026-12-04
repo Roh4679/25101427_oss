@@ -1,4 +1,5 @@
 import { normalize } from "../../knowledge/normalize.js";
+import { calleeName, jsxAttr, jsxName, lineOf, type Node, parseCode, walk } from "../../scanner/ast.js";
 import { attr, findBlocks, findTags, isCodeFile, isHtmlFile, lex, lineIndex, visibleText } from "../../scanner/source.js";
 import { isAllTextExcluded } from "../../scanner/text.js";
 import type { Detector, Loc, SourceFile } from "../../types.js";
@@ -40,14 +41,13 @@ const BY_LABEL: [string, FieldKind][] = [
   ["성별", "gender"], ["주소", "address"], ["주민등록번호", "rrn"], ["이름", "name"], ["성명", "name"],
 ];
 
-function kindOf(tag: string, attrs: string, label: string): FieldKind {
-  const type = (attr(attrs, "type") ?? (tag === "input" ? "text" : "")).toLowerCase();
+// get: 속성 이름 → 문자열 값 (없거나 식이면 undefined)
+function kindOf(tag: string, get: (name: string) => string | undefined, label: string): FieldKind {
+  const type = (get("type") ?? (tag === "input" ? "text" : "")).toLowerCase();
   if (type === "email") return "email";
   if (type === "tel") return "phone";
   if (type === "password") return "password";
-  const keys = [attr(attrs, "name"), attr(attrs, "id"), attr(attrs, "autoComplete"), attr(attrs, "autocomplete")].filter(
-    (v): v is string => v !== undefined && !v.startsWith("{"),
-  );
+  const keys = [get("name"), get("id"), get("autoComplete"), get("autocomplete")].filter((v): v is string => v !== undefined && !v.startsWith("{"));
   for (const [re, kind] of BY_NAME) if (keys.some((k) => re.test(k))) return kind;
   const l = normalize(label);
   for (const [word, kind] of BY_LABEL) if (l.includes(word)) return kind;
@@ -65,8 +65,115 @@ function prechecked(attrs: string): boolean {
   return false;
 }
 
+// ---- AST (정밀도 재설계 4단계): JS·TS·JSX ----
+
+const CHECKBOX_COMPONENT = /(?:^|\.)(?:Checkbox|CheckBox|Switch)$/;
+
+// JSX 요소 안의 보이는 글자 (중첩 요소·문자열 식 포함)
+function jsxText(el: Node): string {
+  const parts: string[] = [];
+  walk(el, (n, parents) => {
+    if (parents.some((p) => p.type === "JSXAttribute")) return;
+    if (n.type === "JSXText") parts.push(n.value as string);
+    else if (n.type === "StringLiteral" && parents[parents.length - 1]?.type !== "BinaryExpression") parts.push(n.value as string);
+  });
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+// JSX 속성의 식 노드 (checked={agree} → Identifier agree, checked → null(값 없는 속성))
+function attrExpr(el: Node, name: string): Node | null | undefined {
+  const attrs = ((el.openingElement as Node).attributes as Node[]) ?? [];
+  const a = attrs.find((x) => x.type === "JSXAttribute" && (x.name as Node).name === name);
+  if (!a) return undefined;
+  const v = a.value as Node | null;
+  return v === null ? null : v.type === "JSXExpressionContainer" ? (v.expression as Node) : v;
+}
+
+// 미리 체크: defaultChecked / checked (값 없이, {true}, "checked"·"true", useState(true)로 만든 상태)
+function precheckedAst(el: Node, trueStates: Set<string>): boolean {
+  for (const name of ["defaultChecked", "checked"]) {
+    const e = attrExpr(el, name);
+    if (e === undefined) continue;
+    if (e === null) return true;
+    if (e.type === "BooleanLiteral" && e.value === true) return true;
+    if (e.type === "StringLiteral" && (e.value === "checked" || e.value === "true")) return true;
+    if (e.type === "Identifier" && trueStates.has(e.name as string)) return true;
+  }
+  return false;
+}
+
+// const [agree, setAgree] = useState(true) → "agree"
+function trueStatesIn(ast: Node): Set<string> {
+  const names = new Set<string>();
+  walk(ast, (n) => {
+    if (n.type !== "VariableDeclarator") return;
+    const id = n.id as Node;
+    const init = n.init as Node | null;
+    if (id.type !== "ArrayPattern" || init?.type !== "CallExpression" || !/^(?:React\.)?useState$/.test(calleeName(init) ?? "")) return;
+    const first = (id.elements as (Node | null)[])[0];
+    const arg = (init.arguments as Node[])[0];
+    if (first?.type === "Identifier" && arg?.type === "BooleanLiteral" && arg.value === true) names.add(first.name as string);
+  });
+  return names;
+}
+
+function formsAst(f: SourceFile, ast: Node): PersonalForm[] {
+  const trueStates = trueStatesIn(ast);
+  const formEls: Node[] = [];
+  walk(ast, (n) => {
+    if (n.type === "JSXElement" && jsxName(n) === "form") formEls.push(n);
+  });
+  // <form> 없이 입력란만 있는 화면(React 등)은 파일 전체를 폼 하나로 본다
+  const scopes = formEls.length > 0 ? formEls : [ast];
+
+  return scopes.flatMap((scope) => {
+    // htmlFor로 연결한 라벨
+    const labelFor = new Map<string, string>();
+    walk(scope, (n) => {
+      if (n.type !== "JSXElement" || jsxName(n) !== "label") return;
+      const target = jsxAttr(n, "htmlFor") ?? jsxAttr(n, "for");
+      if (typeof target === "string") labelFor.set(target, jsxText(n));
+    });
+    const fields: Field[] = [];
+    let present = false;
+    let optional = false;
+    const precheckedAt: Loc[] = [];
+    walk(scope, (n, parents) => {
+      if (n.type !== "JSXElement") return;
+      const tag = jsxName(n) ?? "";
+      const get = (name: string) => {
+        const v = jsxAttr(n, name);
+        return typeof v === "string" ? v : undefined;
+      };
+      const wrap = [...parents].reverse().find((p) => p.type === "JSXElement" && jsxName(p) === "label");
+      const id = get("id");
+      const label = (id && labelFor.get(id)) || (wrap ? jsxText(wrap) : "");
+      const type = (get("type") ?? "").toLowerCase();
+      const customBox = CHECKBOX_COMPONENT.test(tag);
+      if ((tag === "input" && type === "checkbox") || customBox) {
+        // 커스텀 체크박스는 label 속성이나 자식 글자가 라벨이다
+        const own = customBox ? [get("label") ?? "", jsxText(n)].join(" ") : "";
+        const l = normalize(`${label} ${own}`);
+        if (l.includes("동의")) present = true;
+        if (l.includes("선택") && precheckedAst(n, trueStates)) {
+          optional = true;
+          precheckedAt.push({ file: f.path, line: lineOf(n) });
+        }
+        return;
+      }
+      if (!["input", "select", "textarea"].includes(tag) || NON_FIELD_TYPES.has(type)) return;
+      const name = get("name") ?? get("id") ?? tag;
+      fields.push({ name, kind: kindOf(tag, get, label), ...(label ? { label } : {}), file: f.path, line: lineOf(n) });
+    });
+    if (!fields.some((x) => isPersonal(x.kind))) return [];
+    return [{ file: f.path, line: scope === ast ? 1 : lineOf(scope), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
+  });
+}
+
 function formsIn(f: SourceFile): PersonalForm[] {
   const src = f.content!;
+  const ast = isCodeFile(f.path) ? parseCode(f.path, src) : undefined;
+  if (ast) return formsAst(f, ast);
   const code = isCodeFile(f.path) ? lex(src).code : src.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
   const line = lineIndex(src);
   const blocks = findBlocks(code, "form");
@@ -107,7 +214,7 @@ function formsIn(f: SourceFile): PersonalForm[] {
       }
       if (NON_FIELD_TYPES.has(type)) continue;
       const name = attr(t.attrs, "name") ?? attr(t.attrs, "id") ?? t.name;
-      fields.push({ name, kind: kindOf(t.name, t.attrs, label), ...(label ? { label } : {}), file: f.path, line: line(offset + t.start) });
+      fields.push({ name, kind: kindOf(t.name, (n) => attr(t.attrs, n), label), ...(label ? { label } : {}), file: f.path, line: line(offset + t.start) });
     }
     if (!fields.some((x) => isPersonal(x.kind))) return [];
     return [{ file: f.path, line: line(at), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];

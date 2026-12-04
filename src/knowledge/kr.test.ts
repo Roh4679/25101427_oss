@@ -80,12 +80,16 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(bad["privacy/policy-contents"]!.status).toBe("needs_review"); // semi
   });
 
-  it("consent-checkbox 원인별 메시지: 체크박스 없음 → 폼 위치 / 선택 동의 기본 체크 → 그 체크박스 줄", () => {
+  it("consent-checkbox 원인별 메시지: 체크박스 없음 → 폼 위치, 확인 필요(약한 증거, T196) / 선택 동의 기본 체크 → 그 체크박스 줄, 차단", () => {
     const noBox = status({ ...PERSONAL, personal_forms: [{ ...form({ present: false, optional_prechecked: false }), line: 2 }] })["privacy/consent-checkbox"]!;
-    expect(noBox).toMatchObject({ message: "개인정보 입력 폼에 동의 체크박스가 없습니다.", findings: [{ location: { file: "a.tsx", line: 2 } }] });
+    expect(noBox).toMatchObject({
+      status: "needs_review",
+      message: "개인정보 입력 폼에 동의 체크박스가 보이지 않습니다. 커스텀 컴포넌트나 다른 화면에 있을 수 있으니 확인하세요.",
+      findings: [{ location: { file: "a.tsx", line: 2 } }],
+    });
     const pre = { present: true, optional_prechecked: true, prechecked: [{ file: "a.tsx", line: 31 }] };
     const r = status({ ...PERSONAL, personal_forms: [form(pre)] })["privacy/consent-checkbox"]!;
-    expect(r).toMatchObject({ message: "선택 동의가 미리 체크되어 있습니다.", findings: [{ location: { file: "a.tsx", line: 31 } }] });
+    expect(r).toMatchObject({ status: "fail", message: "선택 동의가 미리 체크되어 있습니다.", findings: [{ location: { file: "a.tsx", line: 31 } }] });
   });
 
   it("secret-exposure 위치 옆에 변수 이름=마스킹 값, .env 노출 이유", () => {

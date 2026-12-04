@@ -308,7 +308,7 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 
 | # | 입력 | 기대 결과 |
 |---|---|---|
-| T112 | 폼에 동의 체크박스 없음 | 메시지 "개인정보 입력 폼에 동의 체크박스가 없습니다.", 위치는 `<form>` 줄 |
+| T112 | 폼에 동의 체크박스 없음 | 메시지 "개인정보 입력 폼에 동의 체크박스가 보이지 않습니다. 커스텀 컴포넌트나 다른 화면에 있을 수 있으니 확인하세요.", 위치는 `<form>` 줄. 2026-12-05부터 정적만이면 `needs_review`, 차단 없음 (T196) |
 | T113 | 선택 동의 `defaultChecked` (fixture `signup-app`) | 메시지 "선택 동의가 미리 체크되어 있습니다.", 위치 `pages/signup.tsx:30` (`defaultChecked`가 있는 체크박스 줄) |
 | T114 | 키 노출 (fixture `leaky-keys-app`) | `.env:1 (git에 올라가 있음)`, `.env:1 VITE_OPENAI_API_KEY=sk-p****`, `src/main.js:3 OPENAI_API_KEY=sk-p****` |
 
@@ -493,4 +493,13 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 |---|---|---|
 | T189 | 결제 있음 + 환불 페이지 없음 + 흔적 단어가 비교값에만 (`tab === "환불정책"`) / 개인정보 수집 + 흔적 단어가 데이터 값에만 (`{ kind: "개인정보처리방침" }`) / 흔적 단어가 보이는 글자에 | `commerce/refund-policy` `fail` 차단 / `privacy/policy-page` `fail` 차단 / 지금처럼 `needs_review` (차단 누락 재현: 전에는 데이터 속 흔적 단어 때문에 확인 필요로 풀렸다) |
 | T190 | 페이지 파일 안의 데이터 값 (`{ k: "수집하는 개인정보 항목" }`) | 페이지 본문(`text`)에 넣지 않는다 |
+
+**정밀도 재설계 4단계: 폼·이미지 AST (2026-12-05)** — "있어서 문제"는 강한 증거, "없어서 문제"는 약한 증거
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T194 | 선택 동의 체크박스에 `checked={ad}` (`const [ad] = useState(true)`), `defaultChecked` / `useState(false)` | 미리 체크 → `privacy/consent-checkbox` `fail` 차단 (그 체크박스 줄) / 미리 체크 아님 |
+| T195 | `<Checkbox label="(필수) 개인정보 수집·이용 동의" />`, `<ui.Checkbox>(필수) 약관 동의</ui.Checkbox>` | 동의 체크박스 있음 → `pass` |
+| T196 | 이메일 입력란만 있고 동의 체크박스 없음 (정적) | `needs_review`, 차단 없음 (`review: true`). `--live` 접근성 트리로도 없으면 차단하는 증거는 정밀도 재설계 5단계 |
+| T197 | `<img {...p} />`, `<Image src="/a.png" />`, `<img alt="" />` | missing 1 (스프레드 속성은 alt가 있을 수 있어 뺀다) |
 
