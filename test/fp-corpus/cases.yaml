@@ -35,3 +35,31 @@
         );
       }
   expect: pass
+
+- id: fp-003
+  fixed: 2026-12-05 (dangerouslySetInnerHTML의 __html 출처를 AST로 구분)
+  date: 2026-12-05
+  source: 실사용 (다른 기기). shadcn 차트 컴포넌트(components/ui/chart.tsx)와 테마 초기화 스크립트의 dangerouslySetInnerHTML을 위험 패턴으로 잡음. 아래는 같은 모양의 가짜 코드
+  kind: false_positive
+  obligation: security/dangerous-patterns
+  files:
+    components/ui/chart.tsx: |
+      const THEMES = { light: "", dark: ".dark" };
+      export function ChartStyle({ id, config }) {
+        const colorConfig = Object.entries(config).filter(([, c]) => c.color);
+        return (
+          <style
+            dangerouslySetInnerHTML={{
+              __html: Object.entries(THEMES)
+                .map(([, prefix]) => `${prefix} [data-chart=${id}] {${colorConfig.map(([key, c]) => `--color-${key}: ${c.color};`).join("")}}`)
+                .join(""),
+            }}
+          />
+        );
+      }
+    app/layout.tsx: |
+      const themeScript = `(function(){var t=localStorage.getItem('theme');document.documentElement.dataset.theme=t||'light'})()`;
+      export default function Layout({ children }) {
+        return <html><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body>{children}</body></html>;
+      }
+  expect: pass

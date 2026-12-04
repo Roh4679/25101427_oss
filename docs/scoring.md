@@ -511,3 +511,10 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T199 | placeholder·title 속성, 보이는 안내 문구(`<p>{"연결 예시 mongodb://app:…@mongo"}</p>`) 안의 진짜 같은 비밀번호 | 확인 필요 (`example_text`), 차단 없음 |
 | T200 | `const DB_URL = "postgres://admin:…@db.local/app"`, 설정 객체의 `proxy: "socks5://bot:…@…"` | 지금처럼 확실한 실패 → 차단 |
 
+**dangerouslySetInnerHTML 출처 (2026-12-05 실사용 오탐, 오탐 모음집 fp-003)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T201 | shadcn 차트 모양(`config` 객체·상수로 만든 CSS 템플릿), 상수 템플릿 스크립트, `` `(${setTheme.toString()})()` ``, `JSON.stringify(상수)`, 리터럴 CSS | `dangerous_patterns`에 넣지 않음 |
+| T202 | `post.content`(props), `useState` 값, `await fetch(...)` 결과, `searchParams.get(...)`, 선언을 못 찾은 `x`, `marked(item.description)` | 지금처럼 `dangerously_set_inner_html` → `security/dangerous-patterns` 확인 필요 |
+
