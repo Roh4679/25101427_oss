@@ -1,0 +1,19 @@
+# 오탐 모음집 (docs/plans/precision-redesign.md). 실사용에서 나온 오탐·차단 누락을 짧은 재현 코드로 모은다.
+# 회귀 테스트용이다. 정밀도 계산에는 넣지 않는다 (오탐만 모은 것이라 정밀도가 왜곡된다).
+#
+# open: true  = 아직 고치지 못한 사례. 테스트는 "지금도 틀린다"를 확인한다 (it.fails).
+#               고친 단계에서 open을 지운다. 그 뒤로는 기대 결과와 같아야 한다.
+# 원본 코드는 넣지 않는다 (사용자 프로젝트 코드). 같은 모양으로 줄여 다시 쓴다.
+
+- id: fp-001
+  date: 2026-12-05
+  source: 실사용 (다른 기기), 주문 번호를 광고 문구로 판정
+  kind: false_positive
+  obligation: advertising/unsupported-claims
+  files:
+    src/OrderList.tsx: |
+      export function OrderList() {
+        return <p>주문 번호 NO.12345</p>;
+      }
+  expect: pass
+  open: true

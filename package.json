@@ -40,6 +40,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "demo": "tsx test/fixtures/demo.ts",
+    "precision": "tsx test/precision.ts",
     "prepack": "npm run build"
   },
   "dependencies": {
