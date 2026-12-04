@@ -17,3 +17,21 @@
         return <p>주문 번호 NO.12345</p>;
       }
   expect: pass
+
+- id: fp-002
+  fixed: 2026-12-05 (자리표시 비밀번호 제외, 보이는 문구는 확인 필요까지만)
+  date: 2026-12-05
+  source: 실사용 (다른 기기). 프록시 입력칸 placeholder·안내 문구의 예시 접속 주소를 비밀값으로 잡아 차단
+  kind: false_positive
+  obligation: security/secret-exposure
+  files:
+    src/ProxyForm.tsx: |
+      export function ProxyForm() {
+        return (
+          <form>
+            <input name="proxy" placeholder="socks5://user:pass@127.0.0.1:port" />
+            <p>{"형식: socks5://user:pass@호스트:포트"}</p>
+          </form>
+        );
+      }
+  expect: pass

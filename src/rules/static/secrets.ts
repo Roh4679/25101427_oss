@@ -1,6 +1,7 @@
 import { envNameIn, type EnvNames, type SecretDetection } from "../../knowledge/services.js";
 import { globToRegExp } from "../../scanner/files.js";
 import { isCodeFile, isHtmlFile, lex, lineIndex } from "../../scanner/source.js";
+import { extractTexts } from "../../scanner/text.js";
 import type { Detector, SourceFile } from "../../types.js";
 
 // 키 노출 (docs/spec/facts.md 6장): env_files, env_files_exposed, secrets_exposed·secrets_suspected·secrets_ignored.
@@ -43,12 +44,28 @@ export function entropy(s: string): number {
 
 const charsetOf = (s: string) => (/^[0-9a-f]+$/i.test(s) ? "hex" : /^[A-Z0-9]+$/.test(s) ? "upper_digit" : "mixed");
 
-type Reason = "low_entropy" | "generic" | "low_context" | "placeholder" | "test_key";
+type Reason = "low_entropy" | "generic" | "low_context" | "placeholder" | "test_key" | "example_text";
 type Judged = { certain: true } | { certain: false; reason: Reason };
-type Context = { name?: string; lowContext: boolean };
+// visible: placeholder·title·aria-label·보이는 안내 문구 안 (예시일 수 있다 → 확인 필요까지만)
+type Context = { name?: string; lowContext: boolean; visible?: boolean };
 
 // 확실성 단계 (docs/scoring.md "키 탐지 기준값"). undefined = 제외
+// "://아이디:비밀번호@"의 비밀번호가 자리표시(user, pass, ****, <password> 등)인지 (T198)
+function placeholderPassword(hit: string, d: SecretDetection): boolean {
+  const pw = hit.match(/:\/\/[^\s:/@'"`]+:([^\s@/'"`]+)@/)?.[1];
+  if (pw === undefined) return false;
+  const p = d.placeholder_passwords;
+  return p.words.some((w) => w.toLowerCase() === pw.toLowerCase()) || p.patterns.some((re) => new RegExp(re, "i").test(pw));
+}
+
 function judge(r: Rule, hit: string, body: string, ctx: Context, d: SecretDetection): Judged | undefined {
+  const j = judgeFormat(r, hit, body, ctx, d);
+  // 보이는 문구 안의 비밀값 모양은 예시일 수 있다: 확인 필요까지만 (T199)
+  return j?.certain && ctx.visible ? { certain: false, reason: "example_text" } : j;
+}
+
+function judgeFormat(r: Rule, hit: string, body: string, ctx: Context, d: SecretDetection): Judged | undefined {
+  if (r.rule === "credentials-in-url" && placeholderPassword(hit, d)) return undefined;
   if (r.plain) return { certain: true };
   if (d.known_examples.includes(hit) || wordShaped(body)) return undefined;
   const s = body.replace(/[-_.]/g, "");
@@ -120,6 +137,8 @@ function envSecrets(f: SourceFile, names: EnvNames, d: SecretDetection): Secret[
 }
 const pick = (j: Judged): Judged => (j.certain ? { certain: true } : { certain: false, reason: j.reason });
 
+const SHOWN_ATTRS = new Set(["placeholder", "title", "alt", "label"]);
+
 // import·require 경로 바로 앞
 const IMPORT_BEFORE = /(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\()\s*$/;
 
@@ -128,12 +147,16 @@ function hardcodedSecrets(f: SourceFile, d: SecretDetection): Secret[] {
   const src = f.content ?? "";
   const line = lineIndex(src);
   const strings = isCodeFile(f.path) ? lex(src).strings : [...src.matchAll(/(["'])([^"'\n]*)\1/g)].map((m) => ({ value: m[2]!, start: m.index }));
+  // 보이는 문구 (2단계 역할이 data가 아닌 조각): 같은 줄·같은 글자면 그 문자열은 화면 문구다
+  const shown = new Set(extractTexts(f).filter((p) => p.role !== "data").map((p) => `${p.line}:${p.text}`));
   return strings.flatMap((s) => {
     const before = src.slice(Math.max(0, s.start - 60), s.start);
     // 바로 앞의 "이름 =" 또는 "이름:"을 변수 이름으로 (const OPENAI_API_KEY = "…", apiKey: "…", className="…")
     const name = before.match(/([A-Za-z_$][\w$]*)\s*[:=]\s*$/)?.[1];
     const lowContext = IMPORT_BEFORE.test(before) || (name !== undefined && d.css_attrs.includes(name));
-    const k = findKey(s.value, { ...(name ? { name } : {}), lowContext }, d);
+    // placeholder·title·alt·aria-label(→ label) 값, 또는 보이는 안내 문구 (T199)
+    const visible = (name !== undefined && SHOWN_ATTRS.has(name)) || shown.has(`${line(s.start)}:${s.value.replace(/\s+/g, " ").trim()}`);
+    const k = findKey(s.value, { ...(name ? { name } : {}), lowContext, visible }, d);
     return k ? [{ rule: k.rule, ...(name ? { name } : {}), masked: k.masked, via: "hardcoded" as const, file: f.path, line: line(s.start), judged: pick(k) }] : [];
   });
 }

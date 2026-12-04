@@ -72,6 +72,12 @@ const fileSchema = z
         css_attrs: z.array(z.string().min(1)).min(1),
         known_examples: z.array(z.string().min(8)),
         placeholder_suffixes: z.array(z.string().regex(/^[A-Za-z]+$/, "영문자로만")).min(1),
+        placeholder_passwords: z
+          .object({
+            words: z.array(z.string().min(1)),
+            patterns: z.array(z.string().refine((r) => { try { new RegExp(r); return true; } catch { return false; } }, "정규식 오류")),
+          })
+          .strict(),
       })
       .strict(),
   })

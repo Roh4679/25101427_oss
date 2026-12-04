@@ -503,3 +503,11 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T196 | 이메일 입력란만 있고 동의 체크박스 없음 (정적) | `needs_review`, 차단 없음 (`review: true`). `--live` 접근성 트리로도 없으면 차단하는 증거는 정밀도 재설계 5단계 |
 | T197 | `<img {...p} />`, `<Image src="/a.png" />`, `<img alt="" />` | missing 1 (스프레드 속성은 alt가 있을 수 있어 뺀다) |
 
+**예시 문구 속 자격 증명 URL (2026-12-05 실사용 오탐, 오탐 모음집 fp-002)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T198 | `placeholder="socks5://user:pass@127.0.0.1:1080"`, 비밀번호 자리가 `password`·`your_password`·`****`·`<password>`·`xxx`·`{PASSWORD}`·`${PASS}` | 제외 (`services.yaml` `secret_detection.placeholder_passwords`) |
+| T199 | placeholder·title 속성, 보이는 안내 문구(`<p>{"연결 예시 mongodb://app:…@mongo"}</p>`) 안의 진짜 같은 비밀번호 | 확인 필요 (`example_text`), 차단 없음 |
+| T200 | `const DB_URL = "postgres://admin:…@db.local/app"`, 설정 객체의 `proxy: "socks5://bot:…@…"` | 지금처럼 확실한 실패 → 차단 |
+

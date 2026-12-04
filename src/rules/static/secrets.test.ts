@@ -113,6 +113,23 @@ describe("예시 키·테스트 키 (T191~T193, 2026-12-05)", () => {
   });
 });
 
+describe("예시 문구 속 자격 증명 URL (T198~T200, 2026-12-05 실사용 오탐)", () => {
+  it("T198 비밀번호 자리가 자리표시 말이면 제외 (placeholder·안내 문구·코드 어디든)", () => {
+    expect(verdict(`<input placeholder="socks5://user:pass@127.0.0.1:1080" />`)).toBe("drop");
+    expect(verdict(`const hint = "예: http://me:password@proxy.local:8080";`)).toBe("drop");
+    for (const pw of ["your_password", "****", "<password>", "xxx", "{PASSWORD}", "${PASS}"]) expect(verdict(`const u = "redis://default:${pw}@cache:6379";`), pw).toBe("drop");
+  });
+  it("T199 보이는 문구(placeholder·title·aria-label·안내 문구) 안의 진짜 같은 비밀번호 → 확인 필요까지만", () => {
+    expect(verdict(`<input placeholder="postgres://admin:Zx81kq@db.local:5432/app" />`)).toBe("review:example_text");
+    expect(verdict(`<a title="mysql://root:Zx81kq@10.0.0.2/db">예시</a>`)).toBe("review:example_text");
+    expect(verdict(`export const P = () => <p>{"연결 예시 mongodb://app:Zx81kq@mongo:27017"}</p>;`)).toBe("review:example_text");
+  });
+  it("T200 대입·설정 값의 진짜 접속 문자열은 지금처럼 확실", () => {
+    expect(verdict(`const DB_URL = "postgres://admin:Zx81kq@db.local:5432/app";`)).toBe("certain");
+    expect(verdict(`export default { proxy: "socks5://bot:Zx81kq@10.0.0.5:1080" };`)).toBe("certain");
+  });
+});
+
 describe("남는 오탐 예외 (T175~T177)", () => {
   it("T175 같은 줄이나 바로 윗줄의 // vibe-signoff-ignore → 예외, secrets_ignored via comment", () => {
     const src = [`const a = "${PROJ}"; // vibe-signoff-ignore`, "// vibe-signoff-ignore 테스트용 가짜 값", `const b = "${PROJ}";`, `const c = "${PROJ}";`].join("\n");
