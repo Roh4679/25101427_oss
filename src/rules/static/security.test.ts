@@ -97,6 +97,20 @@ describe("secrets (T64~T71)", () => {
     expect(out.secrets_exposed).toEqual([]);
   });
 
+  it("T165 단어 중간의 접두사(ta+sk-, my_sk_live_, x-ghp_)는 키가 아니다 (오탐 재현, 2026-12-05)", () => {
+    const tail = "runner-queue-processing-v2";
+    const glued = [
+      `const q = "ta${"sk-"}${tail}";`,
+      `const a = "di${"sk-"}ant-${tail}";`,
+      `const s = "my_${"sk_live_"}${"a".repeat(20)}";`,
+      `const g = "x-${"ghp_"}${"a".repeat(36)}";`,
+      `const w = "x-${"AKIA"}${"A".repeat(16)}";`,
+    ];
+    expect(detect([file("src/a.ts", glued.join("\n"))]).secrets_exposed).toEqual([]);
+    // 접두사 앞이 따옴표·공백·= 이면 그대로 잡는다
+    expect(detect([file("src/b.ts", `const h = { Authorization: "Bearer ${KEY}" };`)]).secrets_exposed).toMatchObject([{ rule: "openai-api-key" }]);
+  });
+
   it("주석 속 키는 잡지 않는다, mask는 앞 4자", () => {
     expect(detect([file("src/a.ts", `// ${KEY}`)]).secrets_exposed).toEqual([]);
     expect(mask("abcdefgh")).toBe("abcd****");

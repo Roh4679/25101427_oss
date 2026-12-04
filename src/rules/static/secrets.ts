@@ -8,12 +8,14 @@ import type { Detector, SourceFile } from "../../types.js";
 export const mask = (value: string) => `${value.slice(0, 4)}****`;
 
 // 값 형식으로 알아보는 비밀값. 공개용 키(Supabase anon, Firebase web apiKey "AIza…")는 넣지 않는다.
+// 접두사 앞에 영문자·숫자·-·_가 붙어 있으면 단어 중간이라 키가 아니다 ("ta"+"sk-runner…" 오탐, T165)
+const B = "(?<![A-Za-z0-9_-])";
 const VALUE_RULES: { rule: string; re: RegExp }[] = [
-  { rule: "anthropic-api-key", re: /sk-ant-[A-Za-z0-9_-]{20,}/ },
-  { rule: "openai-api-key", re: /sk-(?:proj-)?[A-Za-z0-9_-]{20,}/ },
-  { rule: "stripe-secret-key", re: /(?:sk|rk)_live_[A-Za-z0-9]{16,}/ },
-  { rule: "aws-access-key-id", re: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
-  { rule: "github-token", re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/ },
+  { rule: "anthropic-api-key", re: new RegExp(`${B}sk-ant-[A-Za-z0-9_-]{20,}`) },
+  { rule: "openai-api-key", re: new RegExp(`${B}sk-(?:proj-)?[A-Za-z0-9_-]{20,}`) },
+  { rule: "stripe-secret-key", re: new RegExp(`${B}(?:sk|rk)_live_[A-Za-z0-9]{16,}`) },
+  { rule: "aws-access-key-id", re: new RegExp(`${B}(?:AKIA|ASIA)[A-Z0-9]{16}\\b`) },
+  { rule: "github-token", re: new RegExp(`${B}gh[pousr]_[A-Za-z0-9]{30,}\\b`) },
   { rule: "private-key", re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   // 이름과 무관하게: 주소 안의 "://아이디:비밀번호@" (DB 접속 주소 등)
   { rule: "credentials-in-url", re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@'"`]+:[^\s@/'"`]+@/i },
