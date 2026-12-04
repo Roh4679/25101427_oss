@@ -11,3 +11,6 @@ Thumbs.db
 .idea/
 .claude/settings.local.json
 
+
+# 자연 발생 fixture: 사용자가 정답을 붙인 뒤 직접 커밋한다 (임시, 2026-12-05)
+fixtures/natural/
