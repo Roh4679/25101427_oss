@@ -58,7 +58,9 @@ export function buildResults(obligations: Obligation[], evals: ReadonlyMap<strin
     const confirmation = config.confirmations?.[o.id];
 
     // N/A 이유가 여럿이면 사용자 설정 > 모드 > 적용 조건 순으로 하나만 적는다
-    const naReason = disabled.has(o.id) ? "disabled" : isLiveOnly(o) && mode === "static" ? "mode" : !ev.applicable ? "trigger" : undefined;
+    // 내부용(audience: internal)이면 일반 사용자 대상 의무는 N/A. 원래 적용됐을 의무만 audience로 센다 (아니면 trigger)
+    const internalSkip = config.audience === "internal" && o.audience === "public" && ev.applicable;
+    const naReason = disabled.has(o.id) ? "disabled" : isLiveOnly(o) && mode === "static" ? "mode" : internalSkip ? "audience" : !ev.applicable ? "trigger" : undefined;
     if (naReason) {
       if (confirmation) warnings.push(`confirmations의 ${o.id}: 해당 없음(N/A) 항목이라 무시합니다.`);
       results.set(o.id, { ...base, status: "na", score: null, naReason });

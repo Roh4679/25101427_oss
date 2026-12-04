@@ -10,7 +10,7 @@ interface Report {
   tool: { name: "vibe-signoff"; version: string };
   project: { name: string; framework: string; entry?: string; apps?: { dir: string; framework: string }[] };  // apps: 찾은 앱 폴더 (facts.md apps, 2026-12-05)
   banners?: string[];              // 리포트 맨 위 경고: 화면 앱 2개 이상을 합쳐서 판정함 등 (2026-12-05)
-  options: { mode: "static" | "live"; liveUrl?: string; livePages?: number; session?: true; network: boolean; region: "kr" | "global"; osv?: { queried: number } };  // osv: OSV로 조회한 패키지 수, session: 저장한 로그인 세션으로 --live 검사
+  options: { audience?: "public" | "internal"; mode: "static" | "live"; liveUrl?: string; livePages?: number; session?: true; network: boolean; region: "kr" | "global"; osv?: { queried: number } };  // osv: OSV로 조회한 패키지 수, session: 저장한 로그인 세션으로 --live 검사
   score: {
     total: number;                 // 0~100 정수
     verdict: Verdict;
@@ -42,7 +42,7 @@ interface Result {
   weight: number;
   mitigated: boolean;              // 치명 항목이지만 근거가 불확실해 차단하지 않음 (scoring.md 3장)
   confirmed: boolean;              // confirmations 반영 여부
-  naReason?: "trigger" | "disabled" | "mode" | "dependency";  // dependency: 상위 의무(depends_on)가 pass가 아님
+  naReason?: "trigger" | "disabled" | "mode" | "dependency" | "audience";  // dependency: 상위 의무(depends_on)가 pass가 아님, audience: 설정 audience internal로 검사하지 않음 (2026-12-05)
   message?: string;                // 통과가 아니면 YAML의 message
   fix?: string;
   principle?: {

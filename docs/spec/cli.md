@@ -52,6 +52,7 @@ zod로 검증한다. 모르는 키는 오류(종료 코드 2).
 ```jsonc
 {
   "region": "kr",
+  "audience": "public",            // 서비스 성격: "public"(기본) | "internal"(혼자·내부에서 쓰는 도구)
   "weightMode": "grade",          // "grade": 등급 가중치 10/5/3/1, "raw": L×I×P 값 그대로
   "factors": {                    // 의무별 L·I·P 덮어쓰기
     "ux/button-labels": { "L": 1, "I": 1, "P": 2 }
@@ -73,6 +74,7 @@ zod로 검증한다. 모르는 키는 오류(종료 코드 2).
 
 - `allowSecrets`: 키처럼 보이지만 키가 아닌 값의 예외 (2026-12-05). 코드에서는 그 줄 끝이나 **주석만 있는** 바로 윗줄에 `vibe-signoff-ignore`(예: `// vibe-signoff-ignore`, `.env`는 `# vibe-signoff-ignore`)를 써도 된다. 예외는 확실한 키·확인 필요 모두에 적용되고, 남용을 막기 위해 리포트 `notes`에 "키 탐지 예외 처리 N건 (주석 a건, 설정 b건)"을 항상 표시한다. 찾은 키를 서비스에 보내 유효한지 확인하는 기능은 없다 (비밀값 외부 전송 금지).
 
+- `audience` (2026-12-05): `"internal"`이면 일반 사용자 대상 의무(지식 베이스에서 `audience: public`인 개인정보 10개와 `ux/terms-page`)를 N/A(`naReason: "audience"`)로 둔다. 원래 적용됐을 의무만 센다(적용 조건이 거짓이면 지금처럼 `trigger`). 보안·접근성은 그대로, 결제 SDK가 있으면 commerce·광고 의무도 그대로 적용한다. 리포트 맨 위에 "내부용으로 설정됨 — 개인정보·약관 의무 N개를 검사하지 않았습니다"를 항상 표시하고 JSON `options.audience`에 남긴다. 기본값은 `public`(지금과 같다).
 - `pages.visit`: `--live`에서 추가로 방문할 주소 목록. 코드에서 조합하는 해시 주소(`` `#/${name}` ``)처럼 정적 분석으로 못 찾는 화면을 직접 적는다. 같은 origin만 열고, 해시 라우트(`#/…`)는 다른 화면으로 본다. `--live`로 1페이지만 방문했는데 해시 라우팅 흔적이 있으면 리포트에 이 설정을 안내한다.
 - `pages` 값(`visit` 제외)은 `PageRoute { source: "config", kind }`로 들어간다 (`privacyPolicy` → `privacy`, `terms` → `terms`, `refundPolicy` → `refund`). **정적 흔적(`trace`) 판정보다 우선해 통과한다.** `--live`에서는 같은 origin 주소만 열고 응답으로 판정한다: 200 + 본문에 흔적 있음 통과, 200 + 흔적 없음 확인 필요(SPA 대비), 404·410 확실한 실패, 401·403·로그인 리다이렉트·5xx 확인 필요. 외부 URL은 열지 않고 통과하되 "설정으로 지정됨(미검증)"으로 표시한다 (`evidence-dsl.md` 3.5).
 - `confirmations`는 `check: semi`이거나 치명(critical) 등급인 의무, 또는 `confirmable: true`인 의무에만 쓸 수 있다. 그 외 의무에 쓰면 경고만 하고 무시한다. `fail`이면 차단, `pass`면 통과로 확정된다. 상위 의무가 `pass`가 아니어서 `na`가 된 하위 의무(`depends_on`)의 값은 무시한다 ([docs/scoring.md](../scoring.md) 3장).

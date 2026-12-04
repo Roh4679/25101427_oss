@@ -5,6 +5,8 @@
 
 - id: privacy/policy-page
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # L3: 처리방침 공개는 조문에 명시된 의무 / I2: 과태료·신뢰 하락 / P3: 바이브코딩 앱에서 흔히 빠짐 (기획서 5.2 PRIV-01)
   factors: { L: 3, I: 2, P: 3 }
@@ -36,6 +38,8 @@
 
 - id: privacy/policy-contents
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: semi
   # L3: 기재 항목이 법령에 명시 / I2: 과태료 / P2: 템플릿을 쓰면 대체로 들어 있음 (기획서 4.2 예시)
   factors: { L: 3, I: 2, P: 2 }
@@ -69,6 +73,8 @@
 
 - id: privacy/overseas-transfer
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: semi
   # L3: 국외 이전 고지는 조문에 명시 / I2: 과태료·분쟁 / P2: 해외 BaaS·AI API를 쓰는 앱에서 가끔 빠짐 (기획서 4.2 예시)
   factors: { L: 3, I: 2, P: 2 }
@@ -95,6 +101,8 @@
 
 - id: privacy/analytics-disclosure
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # L3: 자동 수집 장치 기재는 조문에 명시 / I2: 과태료 / P2: GA를 넣고 처리방침은 그대로 두는 경우가 가끔 있음 (기획서 5.2 PRIV-02)
   factors: { L: 3, I: 2, P: 2 }
@@ -120,6 +128,8 @@
 
 - id: privacy/embed-disclosure
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # L2: 근거 조문이 불명확해 낮춤 (사용자 결정 2026-11-28) / I2: 신뢰 하락 / P2: 임베드를 쓰는 앱에서 가끔
   # 추적형 임베드를 privacy/analytics-disclosure에 합칠지 검토 중
@@ -143,6 +153,8 @@
 
 - id: privacy/consent-checkbox
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # L3: 동의를 받는 방법이 조문에 명시 / I2: 과태료·분쟁 / P3: 선택 동의 기본 체크가 흔함 (기획서 5.2 PRIV-04)
   factors: { L: 3, I: 2, P: 3 }
@@ -180,6 +192,8 @@
 
 - id: privacy/cookie-consent
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: semi
   # L2: 쿠키 항목 기재는 자동 수집 장치 조문에 포함되나 적용 범위가 해석에 따름 / I2: 과태료 / P3: 흔히 빠짐 (기획서 5.2 PRIV-06)
   factors: { L: 2, I: 2, P: 3 }
@@ -206,6 +220,8 @@
 
 - id: privacy/cookie-before-consent
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # 렌더링 전용 (--live). 처리방침과 상관없이 쿠키 동작을 보므로 depends_on을 걸지 않는다 (evidence-dsl.md 3.6)
   # L2: 사전 동의 의무 범위가 확인되지 않음 / I2: 과태료·신뢰 하락 / P3: 분석 툴을 넣으면 흔히 발생 (기획서 5.2 PRIV-06)
@@ -235,6 +251,8 @@
 
 - id: privacy/minimal-collection
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: semi
   # L3: 최소 수집 원칙은 조문에 명시 / I2: 과태료·신뢰 하락 / P2: 회원가입에 생년월일·주소를 습관처럼 받는 경우가 가끔 (기획서 5.2 PRIV-05)
   factors: { L: 3, I: 2, P: 2 }
@@ -268,6 +286,8 @@
 
 - id: privacy/account-deletion
   category: privacy
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: semi
   # L2: 조문 확인 전(동의 철회·처리정지 후보) / I2: 탈퇴하지 못하는 이용자 민원·신뢰 하락 / P2: 가끔 빠짐 → 8 보통
   factors: { L: 2, I: 2, P: 2 }

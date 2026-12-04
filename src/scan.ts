@@ -177,6 +177,9 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const apps = (factMap.get("apps") as { dir: string; framework: string }[] | undefined) ?? [];
   const screens = apps.filter((a) => a.framework !== "unknown");
   const banners: string[] = [];
+  // 내부용 설정: 검사하지 않은 개인정보·약관 의무 수를 맨 위에 (설정 하나로 조용히 사라지지 않게, 사용자 결정 2026-12-05)
+  if (config.audience === "internal")
+    banners.push(`내부용으로 설정됨 — 개인정보·약관 의무 ${results.filter((r) => r.naReason === "audience").length}개를 검사하지 않았습니다 (signoff.config.json audience: "internal"). 일반 사용자가 쓰는 서비스라면 이 설정을 지우세요.`);
   if (screens.length >= 2)
     banners.push(`앱 ${screens.length}개를 합쳐서 판정했습니다. 정확한 판정은 앱 폴더를 각각 지정하세요 (${screens.map((a) => `${a.dir || "."}/`).join(", ")}).`);
   if (screens.length === 0 && String(factMap.get("framework") ?? "unknown") === "unknown" && !((factMap.get("unsupported_platforms") as unknown[] | undefined) ?? []).length)
@@ -195,6 +198,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     },
     ...(banners.length > 0 ? { banners } : {}),
     options: {
+      ...(config.audience ? { audience: config.audience } : {}),
       mode,
       ...(live ? { liveUrl: live.startUrl, livePages: live.pages.length } : {}),
       ...(live?.session ? { session: true as const } : {}),

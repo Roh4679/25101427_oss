@@ -2,6 +2,8 @@
 
 - id: ux/terms-page
   category: ux
+  # 일반 사용자 대상 서비스에만 (설정 audience: internal이면 N/A, 사용자 결정 2026-12-05)
+  audience: public
   check: auto
   # L1: 무료 서비스에는 약관 게시 법적 의무 없음, 운영 권고 (사용자 결정 2026-11-28) / I2: 분쟁 시 근거 부족 / P3: 흔히 빠짐
   factors: { L: 1, I: 2, P: 3 }

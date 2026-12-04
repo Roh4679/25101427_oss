@@ -102,6 +102,7 @@ export const obligationSchema = z
     trace: items.optional(),
     evidence: z.array(evidenceSchema).min(1),
     depends_on: z.string().optional(),
+    audience: z.literal("public").optional(), // 일반 사용자 대상 서비스에만: 설정 audience가 internal이면 N/A (2026-12-05)
     parent_hint: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
     message: z.string().min(1).optional(),
     fix: z.string().min(1).optional(),

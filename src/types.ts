@@ -69,7 +69,7 @@ export interface Result {
   weight: number;
   mitigated: boolean;
   confirmed: boolean;
-  naReason?: "trigger" | "disabled" | "mode" | "dependency";
+  naReason?: "trigger" | "disabled" | "mode" | "dependency" | "audience";
   message?: string;
   fix?: string;
   principle?: {
@@ -104,7 +104,7 @@ export interface Report {
   // entry: 위치 없는 결과를 붙일 대표 파일 (SARIF). apps: 찾은 앱 폴더 ("" = 검사 대상 루트, 2026-12-05)
   project: { name: string; framework: string; entry?: string; apps?: { dir: string; framework: string }[] };
   banners?: string[]; // 리포트 맨 위에 보일 경고 (앱 여러 개를 합친 판정 등)
-  options: { mode: "static" | "live"; liveUrl?: string; livePages?: number; session?: true; network: boolean; region: "kr" | "global"; osv?: { queried: number } };
+  options: { audience?: "public" | "internal"; mode: "static" | "live"; liveUrl?: string; livePages?: number; session?: true; network: boolean; region: "kr" | "global"; osv?: { queried: number } };
   score: ScoreSummary;
   results: Result[];
   unsupported?: { name: string; kind: string }[]; // 지원 범위 밖 유형 (있으면 판정은 참고용)

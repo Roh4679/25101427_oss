@@ -7,6 +7,8 @@ const level = z.number().int().min(1).max(3);
 export const configSchema = z
   .object({
     region: z.enum(["kr", "global"]).optional(),
+    // 서비스 성격: internal(혼자·내부에서 쓰는 도구)이면 개인정보·약관 의무를 N/A로 (기본 public, 2026-12-05)
+    audience: z.enum(["public", "internal"]).optional(),
     weightMode: z.enum(["grade", "raw"]).optional(),
     factors: z.record(z.string(), z.object({ L: level, I: level, P: level }).strict()).optional(),
     disable: z.array(z.string()).optional(),

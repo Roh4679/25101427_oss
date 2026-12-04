@@ -540,3 +540,11 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T208 | 개발용 shadcn 아래 2개(취약점 3건, 최고 critical), 배포용 next와 next 아래 패키지 | 상위 패키지별 묶음 `dependency_groups`: shadcn(배포 없음), next(`deployed_severity` moderate) |
 | T209 | 배포 critical·high / 배포 moderate·low·모름 / 개발용만 | `security/dependencies` 실패(높음, 차단 없음, 한 줄 "next 아래 2개 패키지, 취약점 2건 (가장 높은 심각도: critical(심각)) → next 업데이트") / 확인 필요 / 통과 + 참고 "shadcn(개발용) 아래 …" (점수 제외). GHSA 전체 목록은 JSON `dependencies`에만 |
 
+**서비스 성격 audience (2026-12-05 실사용: 혼자 설치해 쓰는 관리자 도구에 약관·개인정보 확인 필요)** — 사용자 결정, 기본 public
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T210 | 설정 `audience: "internal"` / `"private"` | 허용 / 설정 오류 |
+| T211 | 로그인 폼 + 처리방침 없음: 기본 / `audience: "internal"` | 처리방침 실패·차단 / 개인정보·약관 의무 `na`(`naReason: audience`), 보안 의무 그대로, 맨 위 "내부용으로 설정됨 — 개인정보·약관 의무 N개를 검사하지 않았습니다 …", `options.audience: internal` |
+| T212 | `audience: "internal"` + 결제 SDK | `commerce/*`·광고 의무는 그대로 적용 |
+
