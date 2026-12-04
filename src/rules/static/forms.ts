@@ -68,6 +68,35 @@ function prechecked(attrs: string): boolean {
 // ---- AST (정밀도 재설계 4단계): JS·TS·JSX ----
 
 const CHECKBOX_COMPONENT = /(?:^|\.)(?:Checkbox|CheckBox|Switch)$/;
+// 대문자 입력 컴포넌트 (shadcn·MUI 등): <Input>, <ui.Input>, <Textarea>, <TextField>, <Select> (2026-12-05, T203)
+const FIELD_COMPONENT: [RegExp, string][] = [[/(?:^|\.)(?:Input|TextField|PhoneInput)$/, "input"], [/(?:^|\.)(?:Textarea|TextArea)$/, "textarea"], [/(?:^|\.)Select$/, "select"]];
+const fieldTag = (tag: string) => (["input", "select", "textarea"].includes(tag) ? tag : FIELD_COMPONENT.find(([re]) => re.test(tag))?.[1]);
+
+// react-hook-form {...register("email")} → "email"
+function registerName(el: Node): string | undefined {
+  for (const a of ((el.openingElement as Node).attributes as Node[]) ?? []) {
+    const arg = a.type === "JSXSpreadAttribute" ? (a.argument as Node) : undefined;
+    if (arg?.type === "CallExpression" && /(?:^|\.)register$/.test(calleeName(arg) ?? "")) {
+      const first = (arg.arguments as Node[])[0];
+      if (first?.type === "StringLiteral") return first.value as string;
+    }
+  }
+  return undefined;
+}
+
+// zod 스키마의 이메일 필드: { contact: z.string().email() }, { contact: z.email() } → 필드 (이름, 줄)
+function zodEmailFields(ast: Node, file: string): Field[] {
+  const out: Field[] = [];
+  walk(ast, (n) => {
+    if (n.type !== "ObjectProperty" || (n.key as Node).type !== "Identifier") return;
+    let email = false;
+    walk(n.value as Node, (c) => {
+      if (c.type === "CallExpression" && /(?:^|\.)email$/.test(calleeName(c) ?? "")) email = true;
+    });
+    if (email) out.push({ name: (n.key as Node).name as string, kind: "email", file, line: lineOf(n) });
+  });
+  return out;
+}
 
 // JSX 요소 안의 보이는 글자 (중첩 요소·문자열 식 포함)
 function jsxText(el: Node): string {
@@ -119,6 +148,7 @@ function trueStatesIn(ast: Node): Set<string> {
 
 function formsAst(f: SourceFile, ast: Node): PersonalForm[] {
   const trueStates = trueStatesIn(ast);
+  const zodFields = zodEmailFields(ast, f.path);
   const formEls: Node[] = [];
   walk(ast, (n) => {
     if (n.type === "JSXElement" && jsxName(n) === "form") formEls.push(n);
@@ -126,7 +156,7 @@ function formsAst(f: SourceFile, ast: Node): PersonalForm[] {
   // <form> 없이 입력란만 있는 화면(React 등)은 파일 전체를 폼 하나로 본다
   const scopes = formEls.length > 0 ? formEls : [ast];
 
-  return scopes.flatMap((scope) => {
+  return scopes.flatMap((scope, scopeIndex) => {
     // htmlFor로 연결한 라벨
     const labelFor = new Map<string, string>();
     walk(scope, (n) => {
@@ -161,10 +191,18 @@ function formsAst(f: SourceFile, ast: Node): PersonalForm[] {
         }
         return;
       }
-      if (!["input", "select", "textarea"].includes(tag) || NON_FIELD_TYPES.has(type)) return;
-      const name = get("name") ?? get("id") ?? tag;
-      fields.push({ name, kind: kindOf(tag, get, label), ...(label ? { label } : {}), file: f.path, line: lineOf(n) });
+      const asTag = fieldTag(tag);
+      if (!asTag || NON_FIELD_TYPES.has(type)) return;
+      // register("email")의 이름은 name과 같다
+      const reg = registerName(n);
+      const getWithReg = (attrName: string) => (attrName === "name" ? (get("name") ?? reg) : get(attrName));
+      const name = getWithReg("name") ?? get("id") ?? tag;
+      // 라벨이 없으면 placeholder도 종류 신호로 쓴다
+      const hint = label || get("placeholder") || "";
+      fields.push({ name, kind: kindOf(asTag, getWithReg, hint), ...(label ? { label } : {}), file: f.path, line: lineOf(n) });
     });
+    // zod 스키마의 이메일 필드는 그 파일의 첫 폼에 더한다
+    if (scopeIndex === 0) fields.push(...zodFields.filter((z) => !fields.some((x) => x.name === z.name)));
     if (!fields.some((x) => isPersonal(x.kind))) return [];
     return [{ file: f.path, line: scope === ast ? 1 : lineOf(scope), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
   });

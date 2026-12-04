@@ -49,6 +49,25 @@ describe("T196 체크박스 없음 (약한 증거) → 정적만이면 확인 �
   });
 });
 
+describe("T203 대문자 폼 컴포넌트·폼 라이브러리 (2026-12-05 실사용 확인)", () => {
+  const kinds = (src: string) => forms(src).flatMap((f) => f.fields.map((x) => `${x.name}:${x.kind}`));
+  it("shadcn <Input id=\"email\" type=\"email\">, <Textarea name=\"address\">, <ui.Input placeholder=\"휴대폰 번호\">를 필드로", () => {
+    expect(kinds(`export const S = () => <form><Input id="email" type="email" /><Textarea name="address" /><ui.Input name="contact" placeholder="휴대폰 번호" /></form>;`)).toEqual([
+      "email:email",
+      "address:address",
+      "contact:phone",
+    ]);
+  });
+  it("비밀번호뿐이면 개인정보 폼이 아니다 (<Input id=\"password\" type=\"password\">)", () => {
+    expect(forms(`export const S = () => <form><Input id="password" type="password" /></form>;`)).toEqual([]);
+  });
+  it("react-hook-form {...register(\"email\")}의 이름, zod z.string().email() 스키마도 신호", () => {
+    expect(kinds(`export const S = () => <form><input {...register("email")} /><Input {...register("phone")} /></form>;`)).toEqual(["email:email", "phone:phone"]);
+    const zodOnly = `const schema = z.object({ contact: z.string().email() });\nexport const S = () => <form><Input {...field} /></form>;`;
+    expect(kinds(zodOnly)).toContain("contact:email");
+  });
+});
+
 describe("T197 alt: {...props}로 넘기는 이미지는 없음이 아니다", () => {
   it("스프레드 속성이 있으면 alt가 있을 수 있어 missing에 넣지 않는다, 그냥 없으면 missing", () => {
     const facts = imagesDetector.detect({ root: "/", files: [file("src/A.tsx", `export const A = (p) => <><img {...p} /><Image src="/a.png" /><img alt="" src="/b.png" /></>;`)], mode: "static" });

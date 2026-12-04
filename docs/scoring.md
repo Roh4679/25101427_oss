@@ -518,3 +518,9 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T201 | shadcn 차트 모양(`config` 객체·상수로 만든 CSS 템플릿), 상수 템플릿 스크립트, `` `(${setTheme.toString()})()` ``, `JSON.stringify(상수)`, 리터럴 CSS | `dangerous_patterns`에 넣지 않음 |
 | T202 | `post.content`(props), `useState` 값, `await fetch(...)` 결과, `searchParams.get(...)`, 선언을 못 찾은 `x`, `marked(item.description)` | 지금처럼 `dangerously_set_inner_html` → `security/dangerous-patterns` 확인 필요 |
 
+**대문자 폼 컴포넌트 (2026-12-05 실사용 확인: 인식하지 못하는 버그였음)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T203 | `<Input id="email" type="email">`, `<Textarea name="address">`, `<ui.Input name="contact" placeholder="휴대폰 번호">` / `<Input id="password" type="password">`만 / `{...register("email")}`, zod `z.string().email()` | 필드 email·address·phone / 개인정보 폼 아님 / 필드 email·phone, zod 필드 email |
+
