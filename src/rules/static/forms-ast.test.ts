@@ -12,8 +12,8 @@ const file = (path: string, content: string): SourceFile => ({ path, content });
 const detect = (files: SourceFile[]) => Object.fromEntries(formsDetector(KB.authCalls).detect({ root: "/", files, mode: "static" }).map((f) => [f.key, f.value]));
 const forms = (src: string) => detect([file("src/Signup.tsx", src)]).personal_forms as PersonalForm[];
 
-function result(id: string, src: string) {
-  const facts = [formsDetector(KB.authCalls), imagesDetector].flatMap((d) => d.detect({ root: "/", files: [file("src/Signup.tsx", src)], mode: "static" }));
+function result(id: string, src: string, path = "src/Signup.tsx") {
+  const facts = [formsDetector(KB.authCalls), imagesDetector].flatMap((d) => d.detect({ root: "/", files: [file(path, src)], mode: "static" }));
   const map = new Map<string, unknown>([["scan_mode", "static"], ...facts.map((f) => [f.key, f.value] as [string, unknown])]);
   const evals = new Map(KB.obligations.map((o) => [o.id, evaluate(o, map, "static", KB.labels)]));
   return buildResults(KB.obligations, evals, {}, "static").results.find((r) => r.id === id)!;
@@ -65,6 +65,59 @@ describe("T203 대문자 폼 컴포넌트·폼 라이브러리 (2026-12-05 실�
     expect(kinds(`export const S = () => <form><input {...register("email")} /><Input {...register("phone")} /></form>;`)).toEqual(["email:email", "phone:phone"]);
     const zodOnly = `const schema = z.object({ contact: z.string().email() });\nexport const S = () => <form><Input {...field} /></form>;`;
     expect(kinds(zodOnly)).toContain("contact:email");
+  });
+});
+
+describe("T213 개인정보 칸은 강한 신호로만 (2026-12-05 실사용 차단 오탐: 작업 설정 폼)", () => {
+  const all = (path: string, src: string) => detect([file(path, src)]) as { personal_forms: PersonalForm[]; uncertain_personal_forms: PersonalForm[]; collects_personal_info: boolean };
+  const TASK = `export default function Tasks() {
+  return (
+    <form>
+      <label htmlFor="task-name">작업 이름</label>
+      <Input id="task-name" />
+      <Input id="task-category-name" />
+      <Textarea name="description" />
+      <Input name="timeout-min" type="number" />
+      <Select name="goal" />
+      <Input />
+    </form>
+  );
+}`;
+  it("작업 이름·task-category-name·description은 개인정보 칸이 아니다 → 개인정보 폼 없음", () => {
+    const r = all("app/tasks/page.tsx", TASK);
+    expect(r.personal_forms).toEqual([]);
+    expect(r.uncertain_personal_forms).toEqual([]);
+    expect(r.collects_personal_info).toBe(false);
+  });
+  it("강한 신호: type·autocomplete·라벨(낱말로 시작)·칸 이름 전체", () => {
+    const src = `export const S = () => <form><Input type="tel" name="contact" /><input autoComplete="bday" name="b" /><label htmlFor="n">이름을 입력하세요</label><input id="n" name="who" /><input name="shipping_address" /></form>;`;
+    expect(all("app/profile/page.tsx", src).personal_forms[0]!.fields.map((x) => x.kind)).toEqual(["phone", "birth", "name", "address"]);
+  });
+  it("애매한 칸 이름(name)만: 가입 화면이면 확실, 맥락을 모르면 불확실 → uncertain_personal_forms", () => {
+    const src = `export default function P() { return <form><input name="name" /><button>보내기</button></form>; }`;
+    expect(all("app/signup/page.tsx", src).personal_forms).toHaveLength(1);
+    const r = all("app/feedback/page.tsx", src);
+    expect(r.personal_forms).toEqual([]);
+    expect(r.uncertain_personal_forms).toHaveLength(1);
+    expect(r.collects_personal_info).toBe(false);
+  });
+  it("설정·관리 화면은 강한 신호여도 불확실", () => {
+    const r = all("app/admin/settings/page.tsx", `export default function S() { return <form><input type="email" name="alert_email" /></form>; }`);
+    expect(r.personal_forms).toEqual([]);
+    expect(r.uncertain_personal_forms).toHaveLength(1);
+  });
+  it("readOnly·disabled·고정 value 칸은 빼고, 이름 없는 칸은 '(이름 없는 입력칸)', 폼 위치는 첫 입력칸 줄", () => {
+    const src = `export default function J() {\n  return (\n    <div>\n      <input type="email" name="email" />\n      <input type="tel" name="phone" readOnly />\n      <input type="text" name="address" disabled />\n      <input name="birth" value="2000-01-01" />\n      <Input placeholder="휴대폰 번호" />\n    </div>\n  );\n}`;
+    const f = all("app/join/page.tsx", src).personal_forms[0]!;
+    expect(f.fields.map((x) => `${x.name}:${x.kind}`)).toEqual(["email:email", "(이름 없는 입력칸):phone"]);
+    expect(f.line).toBe(4);
+  });
+});
+
+describe("T214 불확실한 개인정보 폼 → 처리방침 등은 확인 필요까지만 (차단 없음)", () => {
+  it("맥락 모름 + 애매한 칸 이름만 → policy-page needs_review", () => {
+    const r = result("privacy/policy-page", `export default function P() { return <form><input name="name" /><button>보내기</button></form>; }`, "src/Feedback.tsx");
+    expect(r).toMatchObject({ status: "needs_review", mitigated: true });
   });
 });
 

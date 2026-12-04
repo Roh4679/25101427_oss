@@ -12,12 +12,14 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 interface Field {
   name: string;
   kind: FieldKind;
+  strong: boolean; // 강한 신호로 정한 종류인지 (T213)
   label?: string; // 화면에 보이는 라벨 텍스트
   file: string;
   line: number;
 }
 
 export interface PersonalForm {
+  certainty?: "certain" | "uncertain"; // 사실 분리 전 내부 표시 (personal_forms / uncertain_personal_forms)
   file: string;
   line: number;
   fields: Field[];
@@ -26,33 +28,68 @@ export interface PersonalForm {
 
 const NON_FIELD_TYPES = new Set(["checkbox", "radio", "hidden", "submit", "button", "reset", "image", "file"]);
 
-// name·id·autocomplete와 라벨 텍스트로 종류를 정한다. 순서가 중요하다 (username은 name이 아님).
-const BY_NAME: [RegExp, FieldKind][] = [
-  [/e-?mail/i, "email"],
-  [/phone|mobile|\btel\b|^tel/i, "phone"],
-  [/birth|\bdob\b|^dob/i, "birth"],
-  [/gender|\bsex\b|^sex/i, "gender"],
-  [/address|\baddr|zip|postcode/i, "address"],
-  [/\brrn\b|^rrn|ssn|jumin|resident/i, "rrn"],
-  [/^(?:full_?name|real_?name|name|last_?name|first_?name)$/i, "name"],
+// 칸 종류와 신호 세기 (2026-12-05 실사용 차단 오탐 뒤 다시 정함, scoring.md T213).
+// 강한 신호: type(email·tel), autocomplete 개인정보 토큰, 라벨·placeholder가 개인정보 낱말로 "시작", 칸 이름 전체가 개인정보 이름.
+// 흔한 칸 이름 name은 약한 신호 (맥락이 있을 때만). task-category-name 같은 복합 이름·"작업 이름" 같은 라벨은 개인정보가 아니다
+const NAME_PREFIX = /^(?:user|customer|contact|billing|shipping|guardian|member)[-_]?/i;
+const STRONG_NAME: [RegExp, FieldKind][] = [
+  [/^e-?mail(?:[-_]?addr(?:ess)?)?$/i, "email"],
+  [/^(?:phone(?:[-_]?(?:number|no))?|mobile(?:[-_]?phone)?|tel(?:ephone)?|cell(?:phone)?)$/i, "phone"],
+  [/^(?:birth(?:[-_]?(?:day|date))?|birthday|dob|date[-_]?of[-_]?birth)$/i, "birth"],
+  [/^(?:gender|sex)$/i, "gender"],
+  [/^(?:(?:street[-_]?)?address(?:[-_]?(?:line)?[-_]?\d)?|addr\d?|zip(?:[-_]?code)?|post(?:al)?[-_]?code)$/i, "address"],
+  [/^(?:rrn|ssn|jumin|resident[-_]?(?:no|number))$/i, "rrn"],
+  [/^(?:full|real|first|last|given|family)[-_]?name$/i, "name"],
 ];
-const BY_LABEL: [string, FieldKind][] = [
-  ["이메일", "email"], ["전화", "phone"], ["휴대폰", "phone"], ["연락처", "phone"], ["생년월일", "birth"],
-  ["성별", "gender"], ["주소", "address"], ["주민등록번호", "rrn"], ["이름", "name"], ["성명", "name"],
+const AUTOCOMPLETE: Record<string, FieldKind> = {
+  name: "name", "given-name": "name", "family-name": "name", email: "email", tel: "phone", "tel-national": "phone",
+  bday: "birth", "bday-day": "birth", "bday-month": "birth", "bday-year": "birth", sex: "gender",
+  "street-address": "address", "address-line1": "address", "address-line2": "address", "postal-code": "address",
+};
+const LABEL_WORDS: [string, FieldKind][] = [
+  ["이메일", "email"], ["전화", "phone"], ["휴대폰", "phone"], ["휴대전화", "phone"], ["연락처", "phone"], ["생년월일", "birth"],
+  ["성별", "gender"], ["주소", "address"], ["배송지", "address"], ["우편번호", "address"], ["주민등록번호", "rrn"], ["이름", "name"], ["성명", "name"], ["실명", "name"],
 ];
+// 라벨 앞의 [필수]·(선택)·* 표시
+const LABEL_MARK = /^(?:[[(（*]*(?:필수|선택)?[\])）*:：]*)+/;
 
-// get: 속성 이름 → 문자열 값 (없거나 식이면 undefined)
-function kindOf(tag: string, get: (name: string) => string | undefined, label: string): FieldKind {
+type Kinded = { kind: FieldKind; strong: boolean };
+
+// get: 속성 이름 → 문자열 값 (없거나 식이면 undefined). label: 라벨, 없으면 placeholder
+function kindOf(tag: string, get: (name: string) => string | undefined, label: string): Kinded {
   const type = (get("type") ?? (tag === "input" ? "text" : "")).toLowerCase();
-  if (type === "email") return "email";
-  if (type === "tel") return "phone";
-  if (type === "password") return "password";
-  const keys = [get("name"), get("id"), get("autoComplete"), get("autocomplete")].filter((v): v is string => v !== undefined && !v.startsWith("{"));
-  for (const [re, kind] of BY_NAME) if (keys.some((k) => re.test(k))) return kind;
-  const l = normalize(label);
-  for (const [word, kind] of BY_LABEL) if (l.includes(word)) return kind;
-  return "other";
+  if (type === "email") return { kind: "email", strong: true };
+  if (type === "tel") return { kind: "phone", strong: true };
+  if (type === "password") return { kind: "password", strong: false };
+  const ac = (get("autoComplete") ?? get("autocomplete") ?? "").toLowerCase().trim().split(/\s+/).pop() ?? "";
+  if (AUTOCOMPLETE[ac]) return { kind: AUTOCOMPLETE[ac], strong: true };
+  const keys = [get("name"), get("id")].filter((v): v is string => v !== undefined && !v.startsWith("{"));
+  for (const k of keys) for (const [re, kind] of STRONG_NAME) if (re.test(k.replace(NAME_PREFIX, ""))) return { kind, strong: true };
+  const l = normalize(label).replace(LABEL_MARK, "");
+  for (const [word, kind] of LABEL_WORDS) if (l.startsWith(word)) return { kind, strong: true };
+  if (keys.some((k) => /^name$/i.test(k))) return { kind: "name", strong: false };
+  return { kind: "other", strong: false };
 }
+
+// 화면 맥락 (파일 경로): 가입·로그인·프로필·문의·주문 화면이면 높음, 설정·관리·작업·대시보드면 낮음
+const HIGH_CONTEXT = /(?:^|[/_.-])(?:sign-?up|register|join|log-?in|sign-?in|auth|profile|account|my-?page|contact|inquiry|support|checkout|order|cart|payment|booking|reserv)/i;
+const LOW_CONTEXT = /(?:^|[/_.-])(?:settings?|admin|dashboard|tasks?|jobs?|config|manage|console|internal|cron|worker|ops)(?:[/_.-]|$)/i;
+
+// 개인정보 폼의 확실성: 강한 신호(맥락이 낮지 않음) 또는 애매한 칸 + 높은 맥락이면 확실, 그 밖에 개인정보 칸이 있으면 불확실
+function certaintyOf(fields: Field[], path: string): "certain" | "uncertain" | undefined {
+  const personal = fields.filter((x) => isPersonal(x.kind));
+  if (personal.length === 0) return undefined;
+  const high = HIGH_CONTEXT.test(path);
+  const low = LOW_CONTEXT.test(path) && !high;
+  if (personal.some((x) => x.strong) && !low) return "certain";
+  if (high) return "certain";
+  return "uncertain";
+}
+
+// 수집 항목에서 뺄 칸: readOnly·disabled, 고정된 value
+const fixedField = (get: (name: string) => string | undefined, has: (name: string) => boolean) =>
+  has("readOnly") || has("readonly") || has("disabled") || get("value") !== undefined;
+const UNNAMED = "(이름 없는 입력칸)";
 
 const isPersonal = (k: FieldKind) => k !== "other" && k !== "password";
 
@@ -93,7 +130,7 @@ function zodEmailFields(ast: Node, file: string): Field[] {
     walk(n.value as Node, (c) => {
       if (c.type === "CallExpression" && /(?:^|\.)email$/.test(calleeName(c) ?? "")) email = true;
     });
-    if (email) out.push({ name: (n.key as Node).name as string, kind: "email", file, line: lineOf(n) });
+    if (email) out.push({ name: (n.key as Node).name as string, kind: "email", strong: true, file, line: lineOf(n) });
   });
   return out;
 }
@@ -117,6 +154,12 @@ function attrExpr(el: Node, name: string): Node | null | undefined {
   const v = a.value as Node | null;
   return v === null ? null : v.type === "JSXExpressionContainer" ? (v.expression as Node) : v;
 }
+
+// readOnly={false}·disabled={false}처럼 명시적으로 끈 속성
+const isFalse = (el: Node, name: string) => {
+  const e = attrExpr(el, name);
+  return e?.type === "BooleanLiteral" && e.value === false;
+};
 
 // 미리 체크: defaultChecked / checked (값 없이, {true}, "checked"·"true", useState(true)로 만든 상태)
 function precheckedAst(el: Node, trueStates: Set<string>): boolean {
@@ -193,18 +236,23 @@ function formsAst(f: SourceFile, ast: Node): PersonalForm[] {
       }
       const asTag = fieldTag(tag);
       if (!asTag || NON_FIELD_TYPES.has(type)) return;
+      // readOnly·disabled·고정 value 칸은 사용자가 입력하지 않는다 (T213)
+      if (fixedField(get, (a) => jsxAttr(n, a) !== undefined && !isFalse(n, a))) return;
       // register("email")의 이름은 name과 같다
       const reg = registerName(n);
       const getWithReg = (attrName: string) => (attrName === "name" ? (get("name") ?? reg) : get(attrName));
-      const name = getWithReg("name") ?? get("id") ?? tag;
+      const name = getWithReg("name") ?? get("id") ?? UNNAMED;
       // 라벨이 없으면 placeholder도 종류 신호로 쓴다
       const hint = label || get("placeholder") || "";
-      fields.push({ name, kind: kindOf(asTag, getWithReg, hint), ...(label ? { label } : {}), file: f.path, line: lineOf(n) });
+      const k = kindOf(asTag, getWithReg, hint);
+      fields.push({ name, kind: k.kind, strong: k.strong, ...(label ? { label } : {}), file: f.path, line: lineOf(n) });
     });
     // zod 스키마의 이메일 필드는 그 파일의 첫 폼에 더한다
     if (scopeIndex === 0) fields.push(...zodFields.filter((z) => !fields.some((x) => x.name === z.name)));
-    if (!fields.some((x) => isPersonal(x.kind))) return [];
-    return [{ file: f.path, line: scope === ast ? 1 : lineOf(scope), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
+    const certainty = certaintyOf(fields, f.path);
+    if (!certainty) return [];
+    // 폼 위치: <form> 줄, <form>이 없으면 첫 입력칸 줄 (파일 첫 줄이 아니라, T213)
+    return [{ certainty, file: f.path, line: scope === ast ? fields[0]!.line : lineOf(scope), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
   });
 }
 
@@ -215,8 +263,9 @@ function formsIn(f: SourceFile): PersonalForm[] {
   const code = isCodeFile(f.path) ? lex(src).code : src.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
   const line = lineIndex(src);
   const blocks = findBlocks(code, "form");
+  const blocksFound = blocks.length > 0;
   // <form> 없이 입력란만 있는 화면(React 등)은 파일 전체를 폼 하나로 본다
-  const scopes = blocks.length > 0 ? blocks.map((b) => ({ text: b.inner, offset: b.innerStart, at: b.start })) : [{ text: code, offset: 0, at: 0 }];
+  const scopes = blocksFound ? blocks.map((b) => ({ text: b.inner, offset: b.innerStart, at: b.start })) : [{ text: code, offset: 0, at: 0 }];
 
   return scopes.flatMap(({ text, offset, at }) => {
     const labels = findBlocks(text, "label");
@@ -251,11 +300,15 @@ function formsIn(f: SourceFile): PersonalForm[] {
         continue;
       }
       if (NON_FIELD_TYPES.has(type)) continue;
-      const name = attr(t.attrs, "name") ?? attr(t.attrs, "id") ?? t.name;
-      fields.push({ name, kind: kindOf(t.name, (n) => attr(t.attrs, n), label), ...(label ? { label } : {}), file: f.path, line: line(offset + t.start) });
+      const get = (n: string) => attr(t.attrs, n);
+      if (fixedField((n) => (get(n)?.startsWith("{") ? undefined : get(n)), (n) => get(n) !== undefined && get(n) !== "{false}")) continue;
+      const name = get("name") ?? get("id") ?? UNNAMED;
+      const k = kindOf(t.name, get, label || get("placeholder") || "");
+      fields.push({ name, kind: k.kind, strong: k.strong, ...(label ? { label } : {}), file: f.path, line: line(offset + t.start) });
     }
-    if (!fields.some((x) => isPersonal(x.kind))) return [];
-    return [{ file: f.path, line: line(at), fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
+    const certainty = certaintyOf(fields, f.path);
+    if (!certainty) return [];
+    return [{ certainty, file: f.path, line: blocksFound ? line(at) : fields[0]!.line, fields, consent: { present, optional_prechecked: optional, prechecked: precheckedAt } }];
   });
 }
 
@@ -265,11 +318,20 @@ export function formsDetector(authCalls: string[]): Detector {
   id: "forms",
   detect(ctx) {
     const files = ctx.files.filter((f) => f.content !== undefined && (isCodeFile(f.path) || isHtmlFile(f.path)));
-    const personal_forms = files.flatMap(formsIn);
+    const forms = files.flatMap(formsIn);
+    const strip = (x: PersonalForm): PersonalForm => {
+      const out = { ...x };
+      delete out.certainty;
+      return out;
+    };
+    // 확실한 개인정보 폼만 personal_forms. 애매한 칸 이름만·관리 화면이면 uncertain_personal_forms (확인 필요까지만, T214)
+    const personal_forms = forms.filter((x) => x.certainty === "certain").map(strip);
+    const uncertain_personal_forms = forms.filter((x) => x.certainty === "uncertain").map(strip);
     const callRe = authCallPattern(authCalls);
     const signupApi = files.some((f) => isCodeFile(f.path) && !isAllTextExcluded(f.path) && new RegExp(callRe.source).test(lex(f.content!).code));
     return [
       { key: "personal_forms", value: personal_forms },
+      { key: "uncertain_personal_forms", value: uncertain_personal_forms },
       { key: "collects_personal_info", value: personal_forms.length > 0 || signupApi },
     ];
   },

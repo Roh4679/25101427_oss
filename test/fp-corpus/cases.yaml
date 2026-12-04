@@ -63,3 +63,28 @@
         return <html><head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head><body>{children}</body></html>;
       }
   expect: pass
+
+- id: fp-004
+  fixed: 2026-12-05 (개인정보 칸은 강한 신호로만, 화면 맥락, 애매하면 확인 필요까지만)
+  date: 2026-12-05
+  source: 실사용 (다른 기기). 작업 설정 폼(작업 이름·분류·제한 시간)을 개인정보 폼으로 판정해 처리방침 확실한 실패로 차단. 커스텀 컴포넌트 인식(5번)의 부작용. 아래는 같은 모양의 가짜 코드
+  kind: false_positive
+  obligation: privacy/policy-page
+  files:
+    package.json: |
+      { "dependencies": { "next": "15.0.0" } }
+    app/tasks/page.tsx: |
+      export default function Tasks() {
+        return (
+          <form>
+            <label htmlFor="task-name">작업 이름</label>
+            <Input id="task-name" />
+            <Input id="task-category-name" />
+            <Textarea name="description" />
+            <Input name="timeout-min" type="number" />
+            <Input name="heartbeat-min" type="number" />
+            <Select name="goal" />
+          </form>
+        );
+      }
+  expect: na

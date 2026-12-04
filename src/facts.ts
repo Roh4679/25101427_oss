@@ -8,7 +8,7 @@ export const FACT_KEYS = new Set([
   // 2. 페이지
   "pages", "footer_links", "footer_text",
   // 3. 개인정보
-  "personal_forms", "collects_personal_info", "auth_signals", "analytics_scripts", "external_embeds",
+  "personal_forms", "uncertain_personal_forms", "collects_personal_info", "auth_signals", "analytics_scripts", "external_embeds",
   // 4. 콘텐츠·UX
   "visible_text", "all_text", "buttons", "review_components", "hardcoded_reviews", "user_content",
   // 5. 접근성

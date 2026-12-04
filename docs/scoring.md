@@ -548,3 +548,10 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T211 | 로그인 폼 + 처리방침 없음: 기본 / `audience: "internal"` | 처리방침 실패·차단 / 개인정보·약관 의무 `na`(`naReason: audience`), 보안 의무 그대로, 맨 위 "내부용으로 설정됨 — 개인정보·약관 의무 N개를 검사하지 않았습니다 …", `options.audience: internal` |
 | T212 | `audience: "internal"` + 결제 SDK | `commerce/*`·광고 의무는 그대로 적용 |
 
+**개인정보 칸은 강한 신호로만 (2026-12-05 실사용 차단 오탐: 작업 설정 폼, 오탐 모음집 fp-004)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T213 | 작업 설정 폼(라벨 "작업 이름", `task-category-name`, `description`, `timeout-min`, `<Select name="goal">`, 이름 없는 `<Input>`) / `type="tel"`·`autoComplete="bday"`·라벨 "이름을 입력하세요"·`shipping_address` / 칸 이름 `name`만(가입 화면, 맥락 모름) / 관리 설정 화면의 `type="email"` / readOnly·disabled·고정 value 칸, placeholder "휴대폰 번호"인 이름 없는 칸, `<form>` 없는 화면 | 개인정보 폼 없음 / 강한 신호 phone·birth·name·address / 확실(가입) · 불확실(`uncertain_personal_forms`) / 불확실 / 고정 칸은 빼고 "(이름 없는 입력칸):phone", 폼 위치는 첫 입력칸 줄 |
+| T214 | 불확실한 개인정보 폼만 있음 | `privacy/policy-page`·`consent-checkbox`·`minimal-collection`은 `review_if`로 확인 필요, 차단 없음 |
+

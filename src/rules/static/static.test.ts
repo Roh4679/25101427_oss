@@ -35,9 +35,9 @@ describe("forms", () => {
         file: "pages/signup.tsx",
         line: 2,
         fields: [
-          { name: "email", kind: "email", label: "이메일", file: "pages/signup.tsx", line: 4 },
-          { name: "b", kind: "birth", label: "생년월일", file: "pages/signup.tsx", line: 6 },
-          { name: "nickname", kind: "other", file: "pages/signup.tsx", line: 7 },
+          { name: "email", kind: "email", strong: true, label: "이메일", file: "pages/signup.tsx", line: 4 },
+          { name: "b", kind: "birth", strong: true, label: "생년월일", file: "pages/signup.tsx", line: 6 },
+          { name: "nickname", kind: "other", strong: false, file: "pages/signup.tsx", line: 7 },
         ],
         consent: { present: true, optional_prechecked: true, prechecked: [{ file: "pages/signup.tsx", line: 9 }] },
       },
@@ -51,7 +51,7 @@ describe("forms", () => {
 
   it("개인정보 필드가 없으면 폼이 아니다 (비밀번호·검색어만)", () => {
     const out = run(formsDetector, [file("a.tsx", `<form><input type="password" /><input name="q" /></form>`)]);
-    expect(out).toEqual({ personal_forms: [], collects_personal_info: false });
+    expect(out).toEqual({ personal_forms: [], uncertain_personal_forms: [], collects_personal_info: false });
   });
 
   it("<form> 없는 화면은 파일 전체를 폼으로, 가입 API만 있어도 개인정보 수집", () => {
