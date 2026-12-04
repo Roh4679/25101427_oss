@@ -11,6 +11,7 @@ vibe-signoff(MIT)가 사용하거나 참고한 외부 오픈소스를 모두 적
 | commander | 15.1.0 | MIT | `src/cli.ts` 명령·옵션 파싱 | 런타임 | `422c5fe` (14.0.3으로 도입), `91a19f1` (15로 올림) |
 | zod | 4.6.7 | MIT | 설정 파일(`src/config.ts`), 지식 베이스 YAML(`src/knowledge/`), 사용자 `package.json`, 정답지·fixture 준비 파일 검증 | 런타임 | `422c5fe` |
 | js-yaml | 5.5.0 | MIT | `src/knowledge/` 지식 베이스·서비스 대응표·표시 이름 YAML 읽기 | 런타임 | `91a19f1` |
+| @babel/parser | 7.29.17 (고정) | MIT | `src/scanner/ast.ts`: JSX·TS AST로 텍스트 역할·버튼 라벨·후기 배열 (정밀도 재설계 2단계). 런타임 의존성이 늘어나는 이유 (2026-12-05): 글자를 맥락 없이 정규식으로 보던 구조가 실사용 오탐(NO.12345 → "No.1")을 냈다. JSX·TS를 AST로 읽어 텍스트 조각마다 역할(보이는 글자·제목·버튼·데이터 값 등)을 붙이려면 파서가 필요하고, 파서는 재구현 대상이 아니다(기획서 6.7). 8.x는 Node `^22.18.0 || >=24.11.0`을 요구해 지원 범위(22.12 이상)와 맞지 않아 7.x(`latest-7`)를 정확한 버전으로 고정했다 | 런타임 | 정밀도 재설계 2단계 커밋 |
 | typescript | 6.0.3 | Apache-2.0 | 빌드(`npm run build`), 타입 검사 | 개발용 | `422c5fe` |
 | @types/node | 22.20.7 | MIT | Node 타입 정의 | 개발용 | `422c5fe` (20.x), `91a19f1` (22.x) |
 | eslint | 10.15.0 | MIT | 린트 | 개발용 | `422c5fe` |
@@ -24,11 +25,11 @@ vibe-signoff(MIT)가 사용하거나 참고한 외부 오픈소스를 모두 적
 - 저장소 기록에 있는 `f1e8a6b`(2026-11-25)는 이 저장소에 있던 **이전 프로젝트**의 커밋이다 (`7e41cd5`에서 교체). vibe-signoff의 도입 커밋이 아니다.
 - 버전 선택 이유: 최소 Node는 22.12 (`engines`). typescript-eslint 8.74가 TypeScript 6.1 미만만 지원해 TypeScript는 6.0을 쓴다.
 
-### 간접 의존성 라이선스 (`package-lock.json` 전체 192개)
+### 간접 의존성 라이선스 (`package-lock.json` 전체 196개)
 
 | 라이선스 | 개수 | 비고 |
 |---|---|---|
-| MIT | 144 | 런타임: commander, zod, js-yaml |
+| MIT | 148 | 런타임: commander, zod, js-yaml, @babel/parser와 그 의존성 `@babel/types`·`@babel/helper-string-parser`·`@babel/helper-validator-identifier` (모두 MIT, 2026-12-05 `npm view`로 확인) |
 | Apache-2.0 | 17 | 개발용·선택 설치 (`playwright`, `playwright-core` 포함) |
 | MPL-2.0 | 14 | 개발용: `lightningcss`와 플랫폼별 바이너리 (vitest → vite 경유). 선택 설치: `@axe-core/playwright`, `axe-core` (수정 없이 사용, 배포물에 포함하지 않음) |
 | BSD-2-Clause, BSD-3-Clause | 8 | 개발용 |
@@ -36,7 +37,7 @@ vibe-signoff(MIT)가 사용하거나 참고한 외부 오픈소스를 모두 적
 | BlueOak-1.0.0 | 2 | 개발용 (`minimatch` 등) |
 | PSF-2.0 | 1 | **런타임**: `argparse` 3.0.4 (js-yaml의 의존성). Python Software Foundation 허용형 라이선스로 MIT 프로젝트와 함께 배포할 수 있다 |
 
-GPL 계열은 없다. 기본 설치(런타임)에 함께 설치되는 패키지는 commander, zod, js-yaml, argparse 4개 그대로다. playwright·axe는 `--live`를 쓰는 사용자가 따로 설치한다.
+GPL 계열은 없다. 기본 설치(런타임)에 함께 설치되는 패키지는 commander, zod, js-yaml, argparse, @babel/parser, @babel/types, @babel/helper-string-parser, @babel/helper-validator-identifier 8개다 (2026-12-05 Babel 4개 추가). playwright·axe는 `--live`를 쓰는 사용자가 따로 설치한다.
 
 ## 2. 참고한 표준·문서·형식 (코드 복사 없음)
 

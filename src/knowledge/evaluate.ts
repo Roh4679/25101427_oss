@@ -121,6 +121,10 @@ function patternsOf(ctx: Ctx, e: Evidence): { list: PatternItem[]; all: boolean 
   return { list: raw === "$trace" ? (ctx.o.trace ?? []) : raw, all: body.all_of !== undefined };
 }
 
+// visible: true → 화면에 보이지 않는 데이터 값(role: data)은 뺀다 (evidence-dsl.md 3.1, 정밀도 재설계 2단계)
+const onScreen = (v: unknown, visible?: boolean): unknown =>
+  visible ? asArray(v).filter((el) => (el as { role?: unknown } | null)?.role !== "data") : v;
+
 const isGone = (p: PageRoute) => p.source === "config" && (p.http_status === 404 || p.http_status === 410);
 
 // 설정 파일로 지정한 페이지를 --live로 열었으면 그 응답이 판정한다 (evidence-dsl.md 3.5)
@@ -178,14 +182,14 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
     return s <= 0 ? step("fail", 0, ["coverage_zero"], findings) : step("partial", s, ["coverage_partial"], findings);
   }
   if ("text_contains" in e) {
-    const { fact, field } = e.text_contains;
+    const { fact, field, visible } = e.text_contains;
     const { list, all } = patternsOf(ctx, e);
-    return textCheck(strings(pluck(facts.get(fact), splitPath(field))), list, all);
+    return textCheck(strings(pluck(onScreen(facts.get(fact), visible), splitPath(field))), list, all);
   }
   if ("text_absent" in e) {
-    const { fact, field, exact } = e.text_absent;
+    const { fact, field, exact, visible } = e.text_absent;
     const { list } = patternsOf(ctx, e);
-    const hits = asArray(facts.get(fact)).filter((el) =>
+    const hits = asArray(onScreen(facts.get(fact), visible)).filter((el) =>
       strings(pluck(el, splitPath(field))).some((t) => list.some((item) => matchItem(normalize(t), item, exact))),
     );
     return hits.length === 0 ? step("pass", 1) : step("fail", 0, ["text_present"], hits.flatMap(fnd));

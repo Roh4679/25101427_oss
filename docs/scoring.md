@@ -469,3 +469,13 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T182 | "국외 이전"·"100%안전합니다"·"최고의 서비스" | 지금처럼 맞음 (한글 띄어쓰기 정규화 유지, 한글 낱말 경계는 2단계) |
 | T183 | 결제 있음 + 사업자 정보 키워드 없음 또는 일부 (흔적 없음) | `needs_review`, 차단 없음. 실패·부분 통과가 키워드 증거(`text_contains`·`text_absent`·`page_text_contains`)에서만 나오면 확실하지 않다 |
 | T184 | 치명 등급 의무 중 실패 근거가 키워드 증거뿐인 것 | `commerce/business-info` 하나 (목록이 바뀌면 사용자에게 알린다) |
+
+**정밀도 재설계 2단계: AST 텍스트 모델 (2026-12-05)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T185 | JSX 글자·속성·문자열 (`<h1>`·`<button>`·`<label>`·`<a>` 안, `{"…"}`·삼항·`alt`, `title:` 값·`heroHeadline` 변수·`alert("…")`, `sku:` 값·비교값, HTML 마크업 문자열) | 역할 `heading`·`button`·`label`·`link`·`text`·`attr`·`copy`·`data`. 주석·import 경로·타입·객체 키는 조각이 아님. 깨진 파일은 읽을 수 있는 만큼, `.vue`는 정규식 |
+| T186 | 광고 단어가 데이터 값(`{ top: "업계 1위" }`, `s === "세계 최고"`)에만 / `<h1>업계 1위 서비스</h1>`·`[{ title: "업계 최초 AI 비서" }]` | `advertising/unsupported-claims` `pass` / `needs_review` (`visible: true`) |
+| T187 | `<button>{label}</button>`, `<button><Icon /></button>`, 중첩 `<span>`·삼항·`t("확인")`·`aria-label` | 라벨 `null`(동적, 버튼 문구 의무에 걸리지 않음), `""`, 안쪽 글자를 모음 |
+| T188 | `*.stories.*`, `seed/`·`seeds/`·`seed.*`의 후기 배열 / 중첩 필드가 있는 후기 객체 배열 | 화면 아님(제외) → 가짜 후기 N/A / AST로 세어 `needs_review` |
+

@@ -29,6 +29,8 @@ vibe-signoff(MIT)가 가져다 쓰거나 참고한 외부 오픈소스·표준�
 | tsx 4.23.15 | MIT | 의존성 (dev) | `npm run dev`, `npm run demo` | 2026-11-27 |
 | js-yaml 5.5.0 | MIT | 의존성 | `src/knowledge/` 지식 베이스 YAML 로더 | 2026-11-27 |
 | argparse 3.0.4 (js-yaml의 의존성) | PSF-2.0 | 간접 의존성 (런타임) | js-yaml이 내부에서 사용. 허용형 라이선스 | 2026-11-28 |
+| @babel/parser 7.29.17 | MIT | 의존성 (런타임) | `src/scanner/ast.ts`: JSX·TS AST (정밀도 재설계 2단계). 맥락 없는 정규식 오탐을 줄이려고 런타임 의존성을 늘렸다. 8.x는 Node 22.18 이상을 요구해 7.x로 고정 | 2026-12-05 |
+| @babel/types 7.29.17, @babel/helper-string-parser 7.29.17, @babel/helper-validator-identifier 7.29.17 (@babel/parser의 의존성) | MIT | 간접 의존성 (런타임) | 파서 내부에서 사용 | 2026-12-05 |
 | vitest 5.1.2 | MIT | 의존성 (dev) | 단위·골든 테스트 | 2026-11-27 |
 | playwright 1.65.1 | Apache-2.0 | optional peer dependency (테스트용 dev) | `--live` 렌더링 검사, `--live`일 때만 동적 import | 2026-11-28 |
 | @axe-core/playwright 4.14.1 (axe-core 4.14.1 포함) | MPL-2.0 | optional peer dependency (테스트용 dev), 수정 없이 사용 | 색 대비·접근성 요약 | 2026-11-28 |
@@ -47,7 +49,6 @@ fixture의 `package.json`에 적힌 `next`, `react`, `@supabase/supabase-js`, `o
 
 | 이름 | 라이선스 (기획서 기준, 추가 시 재확인) | 구분 | 쓸 곳 | 단계 |
 |---|---|---|---|---|
-| @babel/parser | MIT | 의존성 | 정규식 오탐이 확인된 규칙만 | 필요 시 |
 | pgsql-ast-parser | MIT | 의존성 | Supabase RLS 탐지 (5단계는 정규식으로 충분해 쓰지 않음) | 필요 시 |
 | gitleaks | MIT | 외부 실행 + 패턴 참고 | `src/adapters/gitleaks`. 패턴을 이식하면 이 표를 "복사"로 바꾸고 출처·라이선스 전문을 남긴다 | 5 |
 | Semgrep | 엔진·규칙 라이선스 별도 | 외부 실행만 | `src/adapters/semgrep`. **규칙 파일은 복사하지 않음** | 선택 |

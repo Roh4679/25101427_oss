@@ -50,8 +50,8 @@ export type Evidence = Mode &
     | { truthy: string }
     | { falsy: string }
     | { coverage: string }
-    | { text_contains: { fact: string; field?: string } & TextMatch }
-    | { text_absent: { fact: string; field?: string; any_of: ItemsOrTrace; exact?: boolean } }
+    | { text_contains: { fact: string; field?: string; visible?: boolean } & TextMatch }
+    | { text_absent: { fact: string; field?: string; any_of: ItemsOrTrace; exact?: boolean; visible?: boolean } }
     | { every: { fact: string; field: string } }
     | { none: { fact: string; field: string; in?: unknown[] } }
     | { review_if: { when: Condition; message: string } }
@@ -82,8 +82,8 @@ export const evidenceSchema: z.ZodType<Evidence> = z.lazy(() =>
     ev("truthy", factRef),
     ev("falsy", factRef),
     ev("coverage", factRef),
-    ev("text_contains", textMatch({ fact: factRef, field: z.string().optional() })),
-    ev("text_absent", z.object({ fact: factRef, field: z.string().optional(), any_of: itemsOrTrace, exact: z.boolean().optional() }).strict()),
+    ev("text_contains", textMatch({ fact: factRef, field: z.string().optional(), visible: z.boolean().optional() })),
+    ev("text_absent", z.object({ fact: factRef, field: z.string().optional(), any_of: itemsOrTrace, exact: z.boolean().optional(), visible: z.boolean().optional() }).strict()),
     ev("every", z.object({ fact: factRef, field: z.string() }).strict()),
     ev("none", z.object({ fact: factRef, field: z.string(), in: z.array(z.unknown()).min(1).optional() }).strict()),
     ev("review_if", z.object({ when: conditionSchema, message: z.string().min(1) }).strict()),

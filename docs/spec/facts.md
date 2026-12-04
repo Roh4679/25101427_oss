@@ -106,13 +106,25 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
 | `visible_text` | `{ text: string } & Loc[]` | `text` | JSX 텍스트 노드, HTML 본문 텍스트 (주석, script, style 제외). **아직 만들지 않는다**: 광고 문구 검사는 문자열 상수도 보도록 `all_text`를 쓴다 | 7 |
-| `all_text` | `{ text: string; source: "jsx" \| "string" \| "markdown" \| "html" \| "i18n" \| "live" } & Partial<Loc>[]` | `text` | **사용자에게 보이는 텍스트 전체.** 치명 항목의 흔적 패턴(`trace`) 확인용 (`evidence-dsl.md` 3.3). 수집 범위와 제외 규칙은 아래 4.1 | 4 |
-| `buttons` | `{ label: string } & Loc[]` | `content` | `<button>`, `input[type=submit\|button]`, `role="button"`의 라벨. 라벨 없음은 `""` | 7 |
+| `all_text` | `{ text: string; source: "jsx" \| "string" \| "markdown" \| "html" \| "i18n" \| "live"; role?: "heading" \| "button" \| "label" \| "link" \| "text" \| "attr" \| "copy" \| "data" } & Partial<Loc>[]` | `text` | **사용자에게 보이는 텍스트 전체.** `role`(2026-12-05, 정밀도 재설계 2단계)은 4.1 "역할" 참고. `live` 조각에는 없다(보이는 글자로 본다). 치명 항목의 흔적 패턴(`trace`) 확인용 (`evidence-dsl.md` 3.3). 수집 범위와 제외 규칙은 아래 4.1 | 4 |
+| `buttons` | `{ label: string \| null } & Loc[]` | `content` | `<button>`, `input[type=submit\|button]`, `role="button"`의 라벨. JS·TS는 AST로 안쪽 요소·문자열 식·`t("…")`의 글자까지 모은다. 아이콘뿐이면 `""`, `{label}`처럼 글자 없이 식만 있으면 **동적 라벨 `null`**(라벨 없음이 아니다, 2026-12-05) | 7 |
 | `review_components` | `Loc[]` | `content` | 이름에 review·testimonial·후기가 들어간 컴포넌트 | 7 |
-| `hardcoded_reviews` | `{ count: number } & Loc[]` | `content` | 후기 컴포넌트 안의 하드코딩 배열(이름 + 별점/본문 필드를 가진 객체 2개 이상) | 7 |
+| `hardcoded_reviews` | `{ count: number } & Loc[]` | `content` | 후기 컴포넌트 안의 하드코딩 배열(이름 + 별점/본문 필드를 가진 객체 2개 이상). JS·TS는 AST로 센다(중첩 객체가 있어도 된다, 2026-12-05) | 7 |
 | `user_content` | `{ kind: "file_upload" \| "db_insert"; name: string } & Loc[]` | `user-content` | 사용자 게시물 신호. `file_upload`: `<input type="file">` (주석 제외), `db_insert`: `services.yaml` `user_content`의 호출(`.insert(`, `addDoc(` 등, 주석·문자열 제외). `ux/terms-page` 적용 조건 | 8 |
 
 ### 4.1 `all_text` 수집 범위
+
+**역할 `role`** (2026-12-05, 정밀도 재설계 2단계). `.js`·`.jsx`·`.ts`·`.tsx`·`.mjs`·`.cjs`는 `@babel/parser` AST로 읽고 조각마다 역할을 붙인다. 파서가 읽지 못하는 파일(`.vue`·`.svelte`·깨진 파일)은 아래 정규식 추출을 쓰고 문자열은 `copy`로 둔다.
+
+| role | 대상 |
+|---|---|
+| `heading`·`button`·`label`·`link` | 가장 안쪽의 `h1`~`h6`·`button`·`label`·`a`(`Link`·`NavLink`) 안의 JSX 글자 |
+| `text` | 그 밖의 JSX 글자, JSX 자식 식 안의 문자열(`{"…"}`, 삼항·`&&`, `t("…")`), HTML·마크다운 본문 |
+| `attr` | 보이는 속성 값 (`alt`, `title`, `placeholder`, `aria-label`, `label`) |
+| `copy` | JSX 밖이지만 화면 문구로 보이는 문자열: HTML 마크업 문자열(`innerHTML`로 넣는 화면), 화면 문구 이름(`title`·`description`·`headline`·`label`·`message`·`name` 등, `className`·`fileName` 등 제외)의 속성 값·변수, 알림·번역·상태 메시지 호출(`alert`, `toast`, `t`, `setError` 등)의 인자, `textContent`·`innerText` 대입, 다국어 파일 값 |
+| `data` | 그 밖의 문자열: 비교값, 상태 코드, 식별자 같은 화면에 보이지 않는 값. 증거의 `visible: true`가 뺀다 |
+
+텍스트가 아닌 것(조각을 만들지 않음): 주석, import·require·export 경로, TypeScript 타입 안의 문자열, 객체 키, 보이지 않는 JSX 속성(`className`, `href`, `src` 등).
 
 **모으는 것** (주석은 모두 뺀다)
 
@@ -133,6 +145,7 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | 최상위의 `README*`, `CHANGELOG*`, `CONTRIBUTING*`, `LICENSE*` | 서비스 화면이 아님 |
 | `*.test.*`, `*.spec.*`, `__tests__/`, `__mocks__/` | 테스트 코드 |
 | `fixtures/` | 테스트 데이터 |
+| `*.stories.*`, `seed/`·`seeds/` 폴더, `seed.*`·`seeds.*` 파일 | 스토리북·DB 시드: 화면에 나오지 않음 (2026-12-05) |
 | `node_modules`, `.next`, `dist`, `build`, `coverage`, `.git` | 공통 제외 |
 
 ## 5. 접근성 (src/rules/static)
