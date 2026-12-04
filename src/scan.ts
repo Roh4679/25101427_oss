@@ -1,3 +1,4 @@
+import { type DependencyGroup, dependencyGroups, devAdvisoryLine } from "./rules/static/dependencies.js";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,7 +129,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 
   // OSV 조회 결과: 조회한 패키지 전부 (취약점 없으면 vulns: []). --no-network면 Fact를 만들지 않는다 → N/A
-  if (audit) facts.push({ key: "dependency_audit", value: audit.packages });
+  if (audit) facts.push({ key: "dependency_audit", value: audit.packages }, { key: "dependency_groups", value: dependencyGroups(audit.packages) });
   if (rendered) {
     // 렌더링 본문은 정적 텍스트에 더한다 (대체하지 않는다, facts.md 4.1)
     const allText = facts.find((f) => f.key === "all_text")!;
@@ -142,9 +143,13 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   for (const p of live?.pages ?? []) for (const e of p.errors ?? []) warnings.push(`렌더링 검사(${e.check})를 실행하지 못했습니다: ${p.url} (${e.message}). 그 항목은 확인 필요로 표시합니다.`);
 
   // 참고(모범 사례): WCAG A·AA가 아닌 axe 규칙. 법적 근거를 단 의무의 판정에는 넣지 않는다
-  const advisories = ((factMap.get("axe_violations") as { id: string; nodes: number; targets: string[]; url: string; level?: string }[] | undefined) ?? [])
+  const advisories: NonNullable<Report["advisories"]> = ((factMap.get("axe_violations") as { id: string; nodes: number; targets: string[]; url: string; level?: string }[] | undefined) ?? [])
     .filter((v) => v.level === "best-practice")
-    .map((v) => ({ rule: v.id, count: v.nodes, targets: v.targets, url: v.url }));
+    .map((v) => ({ kind: "axe" as const, rule: v.id, count: v.nodes, targets: v.targets, url: v.url }));
+  // 개발용 의존성만인 취약점 묶음: 점수에서 빼고 참고로 한 줄 (사용자 결정 2026-12-05)
+  for (const g of ((factMap.get("dependency_groups") as DependencyGroup[] | undefined) ?? []).filter((x) => !x.deployed))
+    advisories.push({ kind: "dependency", rule: g.top, count: g.vulns, targets: [], url: "https://osv.dev", message: devAdvisoryLine(g) });
+  const vulnerable = (audit?.packages ?? []).filter((p) => p.vulns.length > 0);
   // --live로 1페이지만 방문했는데 해시 라우팅 흔적이 있으면: 코드에서 조합한 해시 주소(`#/${name}`)는 정적으로 못 찾는다
   const notes: string[] = [];
   const allCode = files.filter((f) => /\.(?:[cm]?[jt]sx?|vue|svelte|html?)$/.test(f.path) && f.content !== undefined);
@@ -201,6 +206,9 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     ...(unsupported.length > 0 ? { unsupported } : {}),
     ...(checklist ? { checklist } : {}),
     ...(advisories.length > 0 ? { advisories } : {}),
+    ...(vulnerable.length > 0
+      ? { dependencies: vulnerable.map(({ name, version, relation, scope, via, severity, details }) => ({ name, version, ...(relation ? { relation } : {}), ...(scope ? { scope } : {}), ...(via ? { via } : {}), ...(severity ? { severity } : {}), details: details ?? [] })) }
+      : {}),
     ...(notes.length > 0 ? { notes } : {}),
     results,
     knowledge: { unverified: unverifiedArticles(results) },

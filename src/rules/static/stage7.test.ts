@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lockPackages, OSV_URL, queryOsv, type Fetch } from "../../adapters/osv.js";
+import { lockPackages, OSV_URL, OSV_VULN_URL, queryOsv, type Fetch } from "../../adapters/osv.js";
 import { loadServices } from "../../knowledge/services.js";
 import { codeRoutes } from "../../scanner/routes/code-routes.js";
 import { paymentsDetector } from "../../scanner/services.js";
@@ -88,12 +88,13 @@ describe("OSV (녹화한 응답, 네트워크 없음)", () => {
   it("요청 본문에는 이름·버전·생태계만 있다 (코드·경로·프로젝트 이름 없음)", async () => {
     const sent: { url: string; body: string }[] = [];
     const fake: Fetch = async (url, init) => {
-      sent.push({ url, body: init.body });
+      sent.push({ url, body: init.body ?? "" });
       return { ok: true, status: 200, json: async () => recorded };
     };
     const out = await queryOsv(lockPackages([lock])!, fake);
-    expect(sent).toHaveLength(1);
+    // 첫 요청은 querybatch, 나머지는 취약점 id별 상세(GET, 본문 없음, 주소에 id만, 2026-12-05)
     expect(sent[0]!.url).toBe(OSV_URL);
+    expect(sent.slice(1).every((s) => s.url.startsWith(OSV_VULN_URL) && s.body === "")).toBe(true);
     expect(JSON.parse(sent[0]!.body)).toEqual({
       queries: [
         { package: { name: "lodash", ecosystem: "npm" }, version: "4.17.15" },
@@ -103,7 +104,7 @@ describe("OSV (녹화한 응답, 네트워크 없음)", () => {
     expect(sent[0]!.body).not.toMatch(/my-secret-project|company|node_modules|file:/);
     expect(out.queried).toBe(2);
     expect(out.packages[0]!.vulns.length).toBeGreaterThan(0); // 녹화 시점의 lodash 4.17.15 취약점
-    expect(out.packages[1]).toEqual({ name: "zod", version: "4.6.7", relation: "indirect", scope: "prod", vulns: [] });
+    expect(out.packages[1]).toEqual({ name: "zod", version: "4.6.7", relation: "indirect", scope: "prod", vulns: [], details: [] });
   });
 
   it("재현(SleepCoach minimatch): 직접·간접, 개발용, 끌어온 직접 의존성 (OSV에는 보내지 않음)", async () => {
@@ -129,7 +130,7 @@ describe("OSV (녹화한 응답, 네트워크 없음)", () => {
     ]);
     let body = "";
     await queryOsv(lockPackages([l])!, async (_u, init) => {
-      body = init.body;
+      body = init.body ?? "";
       return { ok: true, status: 200, json: async () => ({ results: [{}, {}, {}, {}] }) };
     });
     expect(body).not.toMatch(/relation|scope|via|eslint"\s*}/);

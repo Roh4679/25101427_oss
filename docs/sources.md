@@ -51,7 +51,7 @@ GPL 계열은 없다. 기본 설치(런타임)에 함께 설치되는 패키지�
 | gitignore 문법 (Git 문서 `gitignore(5)`) | GPL-2.0 (문서) | 패턴 규칙 (`!`, 끝 `/`, 앞 `/`, `**`)의 동작 | `src/scanner/gitignore.ts`를 직접 작성. 문서 내용·코드를 복사하지 않음 | `250abe3` |
 | PostgreSQL·Supabase RLS SQL 문법 | PostgreSQL License (문서) | `create table`, `alter table ... enable row level security`, `create policy ... using (...)` 문법 | `src/rules/static/database.ts` 정규식을 직접 작성 | `250abe3`, `5ba89fa` |
 | react-router 라우트 정의 형식 (`<Route path element>`, `createBrowserRouter`) | MIT (문서) | 라우트 정의 모양 | `src/scanner/routes/code-routes.ts`를 직접 작성 | `50924d9` |
-| OSV API (`/v1/querybatch`) | 데이터: OSV 이용 조건 (Apache-2.0 스키마) | 요청·응답 형식 | `src/adapters/osv.ts` (외부 서비스 호출, `--no-network`로 끔). 응답 녹화 `test/osv/querybatch-recorded.json` | `50924d9` |
+| OSV API (`/v1/querybatch`, 2026-12-05부터 `/v1/vulns/{id}`도: GHSA `database_specific.severity`로 심각도) | 데이터: OSV 이용 조건 (Apache-2.0 스키마) | 요청·응답 형식 | `src/adapters/osv.ts` (외부 서비스 호출, `--no-network`로 끔). 응답 녹화 `test/osv/querybatch-recorded.json` | `50924d9` |
 | 결제 SDK 패키지·스크립트 주소 (토스페이먼츠, 포트원, Stripe) | 각 서비스 공개 안내 | 이름·주소 | `knowledge/kr/services.yaml` `payments` (npm에서 이름 확인) | `50924d9` |
 | Firebase 보안 규칙 문법 | 공개 문서 | `allow read, write: if ...`, `".read": true` | `src/rules/static/database.ts` | `250abe3` |
 | 추적 쿠키 이름 (`_ga`, `_gid`, `_fbp`, `mp_*_mixpanel` 등) | 각 서비스의 공개 안내 | 쿠키 이름 | `knowledge/kr/services.yaml` `tracking_cookies` | `22b023a` |

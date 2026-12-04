@@ -100,9 +100,10 @@ export function renderTerminal(report: Report, width?: number): string {
 
   const adv = report.advisories ?? [];
   if (adv.length > 0) {
-    lines.push("", "  참고 (모범 사례, 판정에 반영하지 않음)");
+    lines.push("", "  참고 (판정·점수에 반영하지 않음)");
+    for (const a of adv.filter((x) => x.message)) lines.push(`  - ${a.message}`);
     const byPage = new Map<string, string[]>();
-    for (const a of adv) byPage.set(a.url, [...(byPage.get(a.url) ?? []), `${a.rule} ${a.count}개${a.targets.length > 0 ? `: ${a.targets.join(", ")}` : ""}`]);
+    for (const a of adv.filter((x) => !x.message)) byPage.set(a.url, [...(byPage.get(a.url) ?? []), `${a.rule} ${a.count}개${a.targets.length > 0 ? `: ${a.targets.join(", ")}` : ""}`]);
     for (const [url, items] of byPage) lines.push(`  - ${url} ${items.join("; ")}`);
   }
   for (const n of report.notes ?? []) lines.push("", `  안내: ${n}`);

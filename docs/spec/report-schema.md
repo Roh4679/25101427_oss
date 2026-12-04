@@ -20,7 +20,8 @@ interface Report {
   results: Result[];               // 지식 베이스 순서대로, N/A 포함
   unsupported?: { name: string; kind: string }[];  // 지원 범위 밖 유형 (있으면 verdict = "reference")
   checklist?: ChecklistAnswer[];   // checklist 명령 결과가 있으면 첨부
-  advisories?: { rule: string; count: number; targets: string[]; url: string }[];  // 참고(모범 사례): WCAG A·AA가 아닌 axe 규칙, 판정 제외
+  advisories?: { kind?: "axe" | "dependency"; rule: string; count: number; targets: string[]; url: string; message?: string }[];  // kind dependency: 개발용 의존성만인 취약점 묶음 한 줄(message), 점수 제외 (2026-12-05)
+  dependencies?: { name: string; version: string; relation?: string; scope?: string; via?: string; severity?: string; details: { id: string; severity: string }[] }[];  // 취약점이 있는 패키지 전체 (GHSA 전체 목록은 JSON에만, 2026-12-05)  // 참고(모범 사례): WCAG A·AA가 아닌 axe 규칙, 판정 제외
   knowledge: { unverified: string[] };  // 적용된 의무 중 조문 미확인(article = TODO-확인필요)인 id (evidence-dsl.md 9장)
   disclaimer: string;
 }

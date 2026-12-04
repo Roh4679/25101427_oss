@@ -36,6 +36,13 @@ session_files_exposed.reason:    # facts.md session_files_exposed
   tracked: (git에 올라가 있음)
   not_ignored: (.gitignore에 없음)
 
+dependency_groups.deployed_severity:   # facts.md dependency_groups
+  critical: critical(심각)
+  high: high(높음)
+  moderate: moderate(보통)
+  low: low(낮음)
+  unknown: 알 수 없음
+
 dependency_audit.relation:       # facts.md dependency_audit
   direct: 직접 의존성
   indirect: 간접 의존성

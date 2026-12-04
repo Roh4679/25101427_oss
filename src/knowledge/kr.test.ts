@@ -409,20 +409,19 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       expect(r.findings.map((f) => f.detail)).toEqual(['"클릭"', "(라벨 없음)"]);
       expect(status({ buttons: [{ label: "결제하기" }] })["ux/button-labels"]!.status).toBe("pass");
     });
-    it("security/dependencies: 취약점 있음 → 실패(높음, 차단 아님) / 없음 → 통과 / 조회 안 함(--no-network) → N/A", () => {
+    it("security/dependencies: 배포 critical·high → 실패(높음, 차단 아님) / 개발용만 → 통과 / 없음 → 통과 / 조회 안 함(--no-network) → N/A (T209)", () => {
+      const audit = [{ name: "zod", version: "4.6.7", vulns: [] }];
       const vuln = {
-        dependency_audit: [
-          { name: "lodash", version: "4.17.15", vulns: ["GHSA-29mw-wpgm-hmr9", "GHSA-35jh-r3h4-6jhm"], relation: "direct", scope: "prod" },
-          { name: "minimatch", version: "10.2.6", vulns: ["GHSA-x"], relation: "indirect", scope: "dev", via: "eslint" },
-          { name: "zod", version: "4.6.7", vulns: [], relation: "direct", scope: "prod" },
+        dependency_audit: audit,
+        dependency_groups: [
+          { top: "lodash", packages: 1, vulns: 2, severity: "high", deployed: true, deployed_severity: "high" },
+          { top: "eslint", packages: 1, vulns: 1, severity: "critical", deployed: false },
         ],
       };
       const r = status(vuln)["security/dependencies"]!;
       expect(r).toMatchObject({ status: "fail", grade: "high" });
-      expect(r.findings.map((f) => f.detail)).toEqual([
-        "lodash@4.17.15 (GHSA-29mw-wpgm-hmr9, GHSA-35jh-r3h4-6jhm) — 직접 의존성, 앱에 포함",
-        "minimatch@10.2.6 (GHSA-x) — 간접 의존성, 상위 패키지 eslint, 개발용(앱 사용자에게 배포되지 않는 개발 도구)",
-      ]);
+      expect(r.findings.map((f) => f.detail)).toEqual(["lodash 아래 1개 패키지, 취약점 2건 (가장 높은 심각도: high(높음)) → lodash 업데이트"]);
+      expect(status({ dependency_audit: audit, dependency_groups: [vuln.dependency_groups[1]] })["security/dependencies"]!.status).toBe("pass");
       expect(r.fix).toContain("간접 의존성은 직접 고칠 수 없으니 상위 패키지를 업데이트하거나 npm audit fix");
       expect(status({ dependency_audit: [{ name: "zod", version: "4.6.7", vulns: [] }] })["security/dependencies"]!.status).toBe("pass");
       expect(status({})["security/dependencies"]!.status).toBe("na");

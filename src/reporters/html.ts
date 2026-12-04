@@ -54,7 +54,7 @@ ${warn}
 ${appsLine(report) ? `<p>${esc(appsLine(report)!)}</p>` : ""}
 <table>${rows}</table>
 ${items}
-${(report.advisories ?? []).length > 0 ? `<h2>참고 (모범 사례, 판정에 반영하지 않음)</h2><ul>${report.advisories!.map((a) => `<li>${esc(a.url)} — <code>${esc(a.rule)}</code> ${a.count}개${a.targets.length > 0 ? `: ${esc(a.targets.join(", "))}` : ""}</li>`).join("")}</ul>` : ""}
+${(report.advisories ?? []).length > 0 ? `<h2>참고 (판정·점수에 반영하지 않음)</h2><ul>${report.advisories!.map((a) => a.message ? `<li>${esc(a.message)}</li>` : `<li>${esc(a.url)} — <code>${esc(a.rule)}</code> ${a.count}개${a.targets.length > 0 ? `: ${esc(a.targets.join(", "))}` : ""}</li>`).join("")}</ul>` : ""}
 ${(report.notes ?? []).map((n) => `<p class="warn">안내: ${esc(n)}</p>`).join("")}
 ${report.options.osv ? `<p>OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).</p>` : ""}
 ${report.knowledge.unverified.length > 0 ? `<p>조문 미확인 의무 ${report.knowledge.unverified.length}개: ${report.knowledge.unverified.map((i) => `<code>${esc(i)}</code>`).join(", ")}</p>` : ""}

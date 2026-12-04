@@ -4,7 +4,7 @@ export const FACT_KEYS = new Set([
   // 1. 프로젝트
   "scan_mode", "region", "framework", "apps", "dependencies",
   "uses_supabase", "uses_firebase", "uses_openai", "uses_anthropic", "uses_vercel",
-  "overseas_services", "payment_sdks", "unsupported_platforms", "dependency_audit",
+  "overseas_services", "payment_sdks", "unsupported_platforms", "dependency_audit", "dependency_groups",
   // 2. 페이지
   "pages", "footer_links", "footer_text",
   // 3. 개인정보

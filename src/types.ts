@@ -109,7 +109,10 @@ export interface Report {
   results: Result[];
   unsupported?: { name: string; kind: string }[]; // 지원 범위 밖 유형 (있으면 판정은 참고용)
   checklist?: ChecklistAnswer[]; // 수동 체크리스트 답 (signoff.checklist.json, 점수 제외)
-  advisories?: { rule: string; count: number; targets: string[]; url: string }[];
+  // 참고 (판정·점수 제외): axe 모범 사례 규칙, 개발용 의존성 취약점 묶음 (kind: dependency, 2026-12-05)
+  advisories?: { kind?: "axe" | "dependency"; rule: string; count: number; targets: string[]; url: string; message?: string }[];
+  // 취약점이 있는 패키지 전체와 취약점 id별 심각도 (JSON에만, 터미널·마크다운·HTML에는 상위 패키지별 한 줄만)
+  dependencies?: { name: string; version: string; relation?: string; scope?: string; via?: string; severity?: string; details: { id: string; severity: string }[] }[];
   notes?: string[]; // 검사 범위 안내 (판정과 무관) // 참고(모범 사례): 판정에 넣지 않는 axe 규칙
   knowledge: { unverified: string[] }; // 적용된 의무 중 조문 미확인 id
   disclaimer: string;

@@ -6,6 +6,17 @@ import type { SourceFile } from "../types.js";
 // --no-network면 부르지 않는다 (cli.md 2장).
 
 export const OSV_URL = "https://api.osv.dev/v1/querybatch";
+// 취약점 상세 (심각도). 보내는 것은 취약점 id뿐 (사용자 결정 2026-12-05)
+export const OSV_VULN_URL = "https://api.osv.dev/v1/vulns/";
+const DETAIL_CONCURRENCY = 8;
+
+// GHSA database_specific.severity (CRITICAL·HIGH·MODERATE·LOW). 없거나 조회에 실패하면 unknown
+export type Severity = "critical" | "high" | "moderate" | "low" | "unknown";
+export const SEVERITY_ORDER: Severity[] = ["critical", "high", "moderate", "low", "unknown"];
+// 가장 높은 심각도 (SEVERITY_ORDER에서 가장 앞). 빈 목록이면 undefined
+export const maxSeverity = (list: Severity[]): Severity | undefined =>
+  list.length === 0 ? undefined : SEVERITY_ORDER[Math.min(...list.map((x) => SEVERITY_ORDER.indexOf(x)))];
+
 const BATCH = 1000;
 const TIMEOUT_MS = 20_000;
 
@@ -121,17 +132,42 @@ const responseSchema = z.object({
 
 export interface AuditResult {
   queried: number;
-  packages: (PackageRef & { vulns: string[] })[]; // 조회한 패키지 전부 (취약점 없으면 vulns: [])
+  // 조회한 패키지 전부 (취약점 없으면 vulns: []). details: 취약점 id별 심각도, severity: 그중 가장 높은 것 (2026-12-05)
+  packages: (PackageRef & { vulns: string[]; details?: { id: string; severity: Severity }[]; severity?: Severity })[];
 }
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
 }>;
 
+const vulnSchema = z.looseObject({ database_specific: z.looseObject({ severity: z.string().optional() }).optional() });
+const SEVERITY_OF: Record<string, Severity> = { CRITICAL: "critical", HIGH: "high", MODERATE: "moderate", MEDIUM: "moderate", LOW: "low" };
+
+// 취약점 id별 심각도: 같은 id는 한 번만, 동시 요청은 limit개까지. 실패한 id는 unknown (검사는 계속한다)
+export async function fetchSeverities(ids: string[], fetchFn: Fetch = fetch as unknown as Fetch, limit = DETAIL_CONCURRENCY): Promise<Map<string, Severity>> {
+  const unique = [...new Set(ids)];
+  const out = new Map<string, Severity>();
+  let next = 0;
+  const worker = async () => {
+    while (next < unique.length) {
+      const id = unique[next++]!;
+      try {
+        const res = await fetchFn(OSV_VULN_URL + encodeURIComponent(id), { method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const data = res.ok ? vulnSchema.safeParse(await res.json()) : undefined;
+        out.set(id, SEVERITY_OF[(data?.success ? data.data.database_specific?.severity : undefined)?.toUpperCase() ?? ""] ?? "unknown");
+      } catch {
+        out.set(id, "unknown");
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, unique.length) }, worker));
+  return out;
+}
+
 export async function queryOsv(packages: PackageRef[], fetchFn: Fetch = fetch as unknown as Fetch): Promise<AuditResult> {
-  const out: AuditResult["packages"] = [];
+  const out: (PackageRef & { vulns: string[] })[] = [];
   for (let i = 0; i < packages.length; i += BATCH) {
     const batch = packages.slice(i, i + BATCH);
     // 요청 본문: 이름·버전·생태계만
@@ -141,5 +177,12 @@ export async function queryOsv(packages: PackageRef[], fetchFn: Fetch = fetch as
     const data = responseSchema.parse(await res.json());
     batch.forEach((p, j) => out.push({ ...p, vulns: (data.results[j]?.vulns ?? []).map((v) => v.id) }));
   }
-  return { queried: packages.length, packages: out };
+  // 취약점이 있을 때만 상세 조회 (심각도)
+  const severities = await fetchSeverities(out.flatMap((p) => p.vulns), fetchFn);
+  const withSeverity = out.map((p) => {
+    const details = p.vulns.map((id) => ({ id, severity: severities.get(id) ?? ("unknown" as Severity) }));
+    const severity = maxSeverity(details.map((d) => d.severity));
+    return { ...p, details, ...(severity ? { severity } : {}) };
+  });
+  return { queried: packages.length, packages: withSeverity };
 }

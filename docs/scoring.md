@@ -532,3 +532,11 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T205 | `web/app/privacy/page.tsx`, `web/package.json`의 `@supabase/supabase-js`, lock 파일이 `web/`와 루트에 | 페이지 `/privacy`(파일 `web/app/privacy/page.tsx`), Supabase 위치 `web/package.json`, lock 파일 앱 폴더 우선·없으면 위 폴더, 패키지는 이름@버전으로 합침(어느 앱에서든 배포용이면 배포용) |
 | T206 | 앱 하나(web/) / 화면 앱 2개(admin/, web/) / 앱 없음 | `project.apps`, 경고 없음 / 맨 위 경고 "앱 2개를 합쳐서 판정했습니다. 정확한 판정은 앱 폴더를 각각 지정하세요 (admin/, web/)." / framework unknown + 안내 "…하위 폴더에 있다면 그 폴더를 직접 지정해 보세요 (예: vibe-signoff scan web)." |
 
+**의존성 결과 처리 (2026-12-05 실사용: 개발용 간접 취약점 20여 개가 높음 실패로 감점, 심각도 없음)** — 사용자 결정
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T207 | 취약점 id 목록 (중복·실패 포함) | `GET /v1/vulns/{id}`를 id마다 한 번, 동시 요청 제한, 본문 없음. GHSA severity CRITICAL·HIGH·MODERATE·LOW → critical·high·moderate·low, 없거나 실패 → unknown. 패키지에 `details`(id별)와 `severity`(가장 높은 것) |
+| T208 | 개발용 shadcn 아래 2개(취약점 3건, 최고 critical), 배포용 next와 next 아래 패키지 | 상위 패키지별 묶음 `dependency_groups`: shadcn(배포 없음), next(`deployed_severity` moderate) |
+| T209 | 배포 critical·high / 배포 moderate·low·모름 / 개발용만 | `security/dependencies` 실패(높음, 차단 없음, 한 줄 "next 아래 2개 패키지, 취약점 2건 (가장 높은 심각도: critical(심각)) → next 업데이트") / 확인 필요 / 통과 + 참고 "shadcn(개발용) 아래 …" (점수 제외). GHSA 전체 목록은 JSON `dependencies`에만 |
+
