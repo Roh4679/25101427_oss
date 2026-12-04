@@ -24,7 +24,7 @@ tracking_cookies: []
 axe_rules: { wcag_tags: [wcag2a], covered: {} }
 crawl_skip: { words: [logout], paths: [/api/], queries: [action] }
 user_content: [addDoc]
-secret_detection: { entropy: { hex: { exclude: 2, certain: 3 }, upper_digit: { exclude: 2, certain: 3 }, mixed: { exclude: 2, certain: 3 } }, secret_names: [key], css_attrs: [class] }
+secret_detection: { entropy: { hex: { exclude: 2, certain: 3 }, upper_digit: { exclude: 2, certain: 3 }, mixed: { exclude: 2, certain: 3 } }, secret_names: [key], css_attrs: [class], known_examples: [], placeholder_suffixes: [EXAMPLE] }
 `).services;
 
 const detect = (files: SourceFile[]) => servicesDetector(TABLE).detect({ root: "/", files, mode: "static" })[0]!.value;

@@ -70,6 +70,8 @@ const fileSchema = z
         entropy: z.object({ hex: threshold, upper_digit: threshold, mixed: threshold }).strict(),
         secret_names: z.array(z.string().min(1)).min(1),
         css_attrs: z.array(z.string().min(1)).min(1),
+        known_examples: z.array(z.string().min(8)),
+        placeholder_suffixes: z.array(z.string().regex(/^[A-Za-z]+$/, "영문자로만")).min(1),
       })
       .strict(),
   })

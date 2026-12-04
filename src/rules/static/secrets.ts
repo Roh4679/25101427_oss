@@ -14,11 +14,13 @@ export const mask = (value: string) => `${value.slice(0, 4)}****`;
 // 공식 길이를 확인하지 못한 서비스는 최소 길이와 허용 글자만 본다 (docs/sources.md).
 // 접두사 앞에 영문자·숫자·-·_가 붙어 있으면 단어 중간이라 키가 아니다 ("ta"+"sk-runner…" 오탐, T165)
 const B = "(?<![A-Za-z0-9_-])";
-type Rule = { rule: string; re: RegExp; strict?: RegExp; plain?: true };
+// test: 결제가 일어나지 않는 테스트 키 (Stripe sk_test_) → 확실해도 확인 필요까지만
+type Rule = { rule: string; re: RegExp; strict?: RegExp; plain?: true; test?: true };
 const VALUE_RULES: Rule[] = [
   { rule: "anthropic-api-key", re: new RegExp(`${B}sk-ant-([A-Za-z0-9_-]{20,})`), strict: /^sk-ant-api\d{2}-[A-Za-z0-9_-]{40,}$/ },
   { rule: "openai-api-key", re: new RegExp(`${B}sk-(?:proj-)?([A-Za-z0-9_-]{20,})`), strict: /^sk-(?:proj-[A-Za-z0-9_-]{40,}|[A-Za-z0-9]{48})$/ },
   { rule: "stripe-secret-key", re: new RegExp(`${B}(?:sk|rk)_live_([A-Za-z0-9]{16,})`), strict: /^(?:sk|rk)_live_[A-Za-z0-9]{24,}$/ },
+  { rule: "stripe-test-key", re: new RegExp(`${B}(?:sk|rk)_test_([A-Za-z0-9]{16,})`), strict: /^(?:sk|rk)_test_[A-Za-z0-9]{24,}$/, test: true },
   { rule: "aws-access-key-id", re: new RegExp(`${B}(?:AKIA|ASIA)([A-Z0-9]{16})\\b`), strict: /^(?:AKIA|ASIA)[A-Z2-7]{16}$/ },
   { rule: "github-token", re: new RegExp(`${B}gh[pousr]_([A-Za-z0-9]{30,})\\b`), strict: /^gh[pousr]_[A-Za-z0-9]{36}$/ },
   { rule: "private-key", re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, plain: true },
@@ -41,19 +43,27 @@ export function entropy(s: string): number {
 
 const charsetOf = (s: string) => (/^[0-9a-f]+$/i.test(s) ? "hex" : /^[A-Z0-9]+$/.test(s) ? "upper_digit" : "mixed");
 
-type Reason = "low_entropy" | "generic" | "low_context";
+type Reason = "low_entropy" | "generic" | "low_context" | "placeholder" | "test_key";
 type Judged = { certain: true } | { certain: false; reason: Reason };
 type Context = { name?: string; lowContext: boolean };
 
 // 확실성 단계 (docs/scoring.md "키 탐지 기준값"). undefined = 제외
 function judge(r: Rule, hit: string, body: string, ctx: Context, d: SecretDetection): Judged | undefined {
   if (r.plain) return { certain: true };
-  if (wordShaped(body)) return undefined;
+  if (d.known_examples.includes(hit) || wordShaped(body)) return undefined;
   const s = body.replace(/[-_.]/g, "");
   const h = entropy(s);
   const t = d.entropy[charsetOf(s)];
   if (h < t.exclude) return undefined;
-  if (h < t.certain) return { certain: false, reason: "low_entropy" };
+  // EXAMPLE·SAMPLE·DUMMY로 끝나면 예시·자리표시일 수 있다 (T192)
+  if (d.placeholder_suffixes.some((w) => hit.toLowerCase().endsWith(w.toLowerCase()))) return { certain: false, reason: "placeholder" };
+  const j = judgeRandom(r, hit, s, h, t.certain, ctx, d);
+  // 테스트 키는 실제 결제가 없다: 확실해도 확인 필요까지만 (T193)
+  return r.test && j.certain ? { certain: false, reason: "test_key" } : j;
+}
+
+function judgeRandom(r: Rule, hit: string, s: string, h: number, certainAt: number, ctx: Context, d: SecretDetection): Judged {
+  if (h < certainAt) return { certain: false, reason: "low_entropy" };
   if (ctx.lowContext) return { certain: false, reason: "low_context" };
   if (r.strict?.test(hit)) return { certain: true };
   // 접두사만 맞는 일반 패턴: 대·소문자·숫자가 섞여 있고 비밀 이름에 대입할 때만 확실
@@ -95,12 +105,16 @@ function envVars(f: SourceFile): { name: string; value: string; line: number }[]
 
 function envSecrets(f: SourceFile, names: EnvNames, d: SecretDetection): Secret[] {
   return envVars(f).flatMap(({ name, value, line }) => {
+    // 알려진 예시 키는 이름과 상관없이 제외 (T191)
+    if (d.known_examples.some((k) => value.includes(k))) return [];
     const byValue = findKey(value, { name, lowContext: false }, d);
     // 이름이 비밀값이면 값 모양과 상관없이 확실 (공개용·제한 필요 이름은 제외), 아니면 값 형식으로
     const byName = SECRET_NAME.test(name) && !envNameIn(name, names.public) && !envNameIn(name, names.restricted);
     if (!byValue && !byName) return [];
     const via = CLIENT_PREFIX.test(name) ? "public_env" : "env_file";
-    const judged: Judged = byName ? { certain: true } : byValue!;
+    // 값이 테스트 키·자리표시로 보이면 이름보다 값을 따른다 (T192·T193)
+    const soft = byValue && !byValue.certain && (byValue.reason === "test_key" || byValue.reason === "placeholder");
+    const judged: Judged = soft ? byValue : byName ? { certain: true } : byValue!;
     return [{ rule: byValue?.rule ?? `env:${name}`, name, masked: mask(value), via, file: f.path, line, judged: pick(judged) }];
   });
 }

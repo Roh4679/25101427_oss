@@ -479,3 +479,11 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T187 | `<button>{label}</button>`, `<button><Icon /></button>`, 중첩 `<span>`·삼항·`t("확인")`·`aria-label` | 라벨 `null`(동적, 버튼 문구 의무에 걸리지 않음), `""`, 안쪽 글자를 모음 |
 | T188 | `*.stories.*`, `seed/`·`seeds/`·`seed.*`의 후기 배열 / 중첩 필드가 있는 후기 객체 배열 | 화면 아님(제외) → 가짜 후기 N/A / AST로 세어 `needs_review` |
 
+**예시 키·테스트 키 (2026-12-05)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T191 | AWS 문서 예시 키 `AKIAIOSFODNN7EXAMPLE`, `AKIAI44QH8DHBEXAMPLE` (코드, `.env`의 비밀 이름 변수) | 제외 (`services.yaml` `secret_detection.known_examples`) |
+| T192 | `EXAMPLE`·`SAMPLE`·`DUMMY`로 끝나는 키 (대소문자 무시, `_dummy`도) | 확인 필요 (`placeholder`, `placeholder_suffixes`) |
+| T193 | Stripe `sk_test_`·`rk_test_` (코드, `.env`의 `STRIPE_SECRET_KEY`) / `sk_live_`·`rk_live_` | 확인 필요 (`test_key`, 실제 결제 없음) / 확실한 실패 → 차단 (지금과 같음) |
+

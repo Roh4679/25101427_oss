@@ -202,3 +202,9 @@ secret_detection:
   secret_names: [key, secret, token, password, credential]
   # 이 속성의 값(CSS 클래스)이면 키일 가능성이 낮다
   css_attrs: [className, class, styleName]
+  # 공식 문서에 실린 예시 키: 제외한다 (사용자 결정 2026-12-05). 문서·튜토리얼을 그대로 옮긴 코드에 자주 나온다
+  known_examples:
+    - AKIAIOSFODNN7EXAMPLE   # AWS 문서 예시 접근 키 ID
+    - AKIAI44QH8DHBEXAMPLE   # AWS 문서 예시 접근 키 ID
+  # 키가 이 말로 끝나면(대소문자 무시, 앞에 _·- 가 있어도 됨) 예시·자리표시일 수 있어 확인 필요
+  placeholder_suffixes: [EXAMPLE, SAMPLE, DUMMY]

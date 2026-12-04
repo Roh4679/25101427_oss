@@ -91,6 +91,28 @@ describe("확실성 단계 (T167~T174)", () => {
   });
 });
 
+describe("예시 키·테스트 키 (T191~T193, 2026-12-05)", () => {
+  it("T191 알려진 예시 키(AWS 문서)는 제외 — services.yaml known_examples", () => {
+    expect(verdict(`const id = "${"AKIA"}IOSFODNN7EXAMPLE";`)).toBe("drop");
+    expect(verdict(`const id = "${"AKIA"}I44QH8DHBEXAMPLE";`)).toBe("drop");
+  });
+  it("T192 EXAMPLE·SAMPLE·DUMMY로 끝나는 키 → 확인 필요 (placeholder)", () => {
+    expect(verdict(`const id = "${"AKIA"}Z3X7Q2W5REXAMPLE";`)).toBe("review:placeholder");
+    expect(verdict(`const k = "${fakeKey("sk-proj-", 40, "sample")}SAMPLE";`)).toBe("review:placeholder");
+    expect(verdict(`const k = "${fakeKey("sk-proj-", 40, "dummy")}_dummy";`)).toBe("review:placeholder");
+  });
+  it("T193 Stripe sk_test_·rk_test_ → 확인 필요 (실제 결제 없음), sk_live_·rk_live_ → 확실", () => {
+    expect(verdict(`const k = "${fakeKey("sk_test_", 32, "st")}";`)).toBe("review:test_key");
+    expect(verdict(`const k = "${fakeKey("rk_test_", 32, "rt")}";`)).toBe("review:test_key");
+    expect(verdict(`const k = "${fakeKey("sk_live_", 32, "sl")}";`)).toBe("certain");
+    expect(verdict(`const k = "${fakeKey("rk_live_", 32, "rl")}";`)).toBe("certain");
+    // .env의 비밀 이름 변수라도 값이 테스트 키면 확인 필요, 알려진 예시 키면 제외
+    const env = detect([file(".env", `STRIPE_SECRET_KEY=${fakeKey("sk_test_", 32, "env")}\nAWS_SECRET_KEY=${"AKIA"}IOSFODNN7EXAMPLE`)]);
+    expect(env.exposed).toEqual([]);
+    expect(env.suspected).toMatchObject([{ rule: "stripe-test-key", reason: "test_key", via: "env_file" }]);
+  });
+});
+
 describe("남는 오탐 예외 (T175~T177)", () => {
   it("T175 같은 줄이나 바로 윗줄의 // vibe-signoff-ignore → 예외, secrets_ignored via comment", () => {
     const src = [`const a = "${PROJ}"; // vibe-signoff-ignore`, "// vibe-signoff-ignore 테스트용 가짜 값", `const b = "${PROJ}";`, `const c = "${PROJ}";`].join("\n");
