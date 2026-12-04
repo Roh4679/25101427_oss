@@ -21,7 +21,7 @@ const POLICY_TEXT =
 const privacy = (text?: string): PageRoute => ({ path: "/privacy", source: "file-route", ...(text ? { text } : {}) });
 
 describe("knowledge/kr 항목별 통과·실패", () => {
-  it("로드되고, 의무 31개가 있다", () => {
+  it("로드되고, 의무 32개가 있다", () => {
     expect(KB.obligations.map((o) => o.id).sort()).toEqual([
       "accessibility/axe-summary",
       "accessibility/color-contrast",
@@ -32,6 +32,7 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       "commerce/business-info",
       "commerce/refund-policy",
       "commerce/terms-display",
+      "privacy/account-deletion",
       "privacy/analytics-disclosure",
       "privacy/consent-checkbox",
       "privacy/cookie-before-consent",
@@ -104,10 +105,29 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(r["privacy/consent-checkbox"]!.status).toBe("fail");
   });
 
-  it("ux/terms-page: 통과 / 실패(비치명, 차단 아님) / 결제가 있으면 N/A", () => {
-    expect(status({ pages: [{ path: "/terms", source: "file-route" }] })["ux/terms-page"]!.status).toBe("pass");
-    expect(status({})["ux/terms-page"]).toMatchObject({ status: "fail", grade: "medium" });
-    expect(status({ payment_sdks: [{ name: "stripe" }] })["ux/terms-page"]).toMatchObject({ status: "na", naReason: "trigger" });
+  describe("ux/terms-page 적용 범위 (재현: trip_help_web, 2026-12-04 — 로그인·개인정보 없는 정보 제공 사이트까지 감점)", () => {
+    const AUTH = { auth_signals: [{ kind: "library", name: "next-auth", file: "package.json", line: 3 }] };
+    const UGC = { user_content: [{ kind: "db_insert", name: "addDoc", file: "src/post.ts", line: 4 }] };
+    const TERMS = { pages: [{ path: "/terms", source: "file-route" }] };
+
+    it("결제 없음 + 로그인·사용자 게시물 없음(정보 제공 사이트) → N/A", () => {
+      expect(status({})["ux/terms-page"]).toMatchObject({ status: "na", naReason: "trigger" });
+    });
+    it("결제 없음 + 로그인 기능(약한 신호 포함) → 적용: 약관 없으면 실패(보통, 차단 아님), 회원 가입 안내 / 있으면 통과", () => {
+      const r = status(AUTH)["ux/terms-page"]!;
+      expect(r).toMatchObject({ status: "fail", grade: "medium" });
+      expect(r.message).toContain("회원 가입이 있는 서비스는 계정 정지·탈퇴 등 이용 규칙을 약관으로 정해 두는 것이 좋습니다");
+      expect(status({ ...AUTH, ...TERMS })["ux/terms-page"]!.status).toBe("pass");
+    });
+    it("결제 없음 + 사용자 게시물(파일 업로드·DB 추가) → 적용, 게시물 안내", () => {
+      const r = status(UGC)["ux/terms-page"]!;
+      expect(r.status).toBe("fail");
+      expect(r.message).toContain("게시물");
+      expect(status({ ...UGC, ...TERMS })["ux/terms-page"]!.status).toBe("pass");
+    });
+    it("결제 있음 → commerce/terms-display가 보고 ux/terms-page는 N/A", () => {
+      expect(status({ ...AUTH, payment_sdks: [{ name: "stripe" }] })["ux/terms-page"]).toMatchObject({ status: "na", naReason: "trigger" });
+    });
   });
 
   it("accessibility/img-alt: 통과 / 부분 통과 / 이미지 없으면 N/A", () => {
@@ -284,6 +304,28 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       const { results, warnings } = buildResults(KB.obligations, evals, { confirmations }, "static");
       for (const id of Object.keys(confirmations)) expect(results.find((x) => x.id === id), id).toMatchObject({ status: "pass", confirmed: true });
       expect(warnings).toEqual([]);
+    });
+  });
+
+  describe("로그인 뒤 화면 (2026-12-04)", () => {
+    const AUTH = { auth_signals: [{ kind: "call", name: "auth.signUp", file: "a.ts", line: 1 }] };
+    const text = (t: string, extra: Record<string, unknown> = {}) => [{ text: t, source: "live", url: "http://a.test/account", ...extra }];
+
+    it("privacy/account-deletion: 로그인 세션으로 본 화면·코드에 탈퇴 기능 → 통과 / 없음 → 확인 필요 / 세션 없음·로그인 기능 없음 → N/A", () => {
+      expect(status({ ...AUTH, live_session: true, all_text: text("설정 · 회원 탈퇴") })["privacy/account-deletion"]!.status).toBe("pass");
+      expect(status({ ...AUTH, live_session: true, all_text: text("Delete account") })["privacy/account-deletion"]!.status).toBe("pass");
+      const none = status({ ...AUTH, live_session: true, all_text: text("내 계정 · 주문 내역") })["privacy/account-deletion"]!;
+      expect(none).toMatchObject({ status: "needs_review", grade: "medium" });
+      expect(none.fix).toContain('"privacy/account-deletion": "pass"');
+      expect(status({ ...AUTH, all_text: text("내 계정") })["privacy/account-deletion"]!.status).toBe("na");
+      expect(status({ live_session: true, all_text: text("내 계정") })["privacy/account-deletion"]!.status).toBe("na");
+    });
+
+    it("security/secret-exposure: 프로젝트 안의 로그인 세션 파일이 git에 올라가거나 무시되지 않음 → 실패(차단)", () => {
+      const r = status({ session_files_exposed: [{ reason: "tracked", file: "playwright/.auth/user.json", line: 1 }] })["security/secret-exposure"]!;
+      expect(r).toMatchObject({ status: "fail", grade: "critical", findings: [{ location: { file: "playwright/.auth/user.json", line: 1 } }] });
+      expect(r.findings[0]!.message).toContain("로그인 세션");
+      expect(status({ session_files_exposed: [] })["security/secret-exposure"]!.status).toBe("pass");
     });
   });
 

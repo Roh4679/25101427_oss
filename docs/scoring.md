@@ -372,3 +372,23 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | T152 | `confirmations`에 `security/authz-owner-check`·`security/authz-login-only` `pass` | `pass`, `confirmed`, 경고 없음 |
 | T153 | Supabase·Firebase를 쓰지만 마이그레이션 SQL·규칙 파일이 없음 (fixture `oauth-login-app`) | `security/authz-owner-check`·`security/authz-login-only` `na` (정책을 보지 않았는데 `pass`로 오해하지 않게). 대시보드 확인 안내는 `security/db-access`만 |
 | T154 | `storage.rules`의 `allow write: if true`, `allow read, write: if true`, 조건 없는 `allow create;` | `firebase_open_rules` → `security/db-access` 치명 `fail` → 차단. 읽기 전용(`read`·`get`·`list`) `if true`만 `security/public-storage` 확인 필요 |
+
+**로그인 뒤 화면 크롤링 (2026-12-04, `vibe-signoff login`)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T155 | 저장한 세션으로 `--live` (로그인 테스트 사이트) | `/account`·`/orders` 방문, 로그아웃·삭제·`?action=`·`/api/`·콜백·구독 취소·결제 링크로 요청 0건, 리포트 `notes`에 건너뛴 주소 |
+| T156 | 세션 화면의 대비 문제·광고 표현 | 판정은 그대로, 리포트 인용은 "(로그인 화면 글자 생략)". 리포트 어디에도 화면 글자가 없음 |
+| T157 | 세션에 `sid`·`_ga` 쿠키 | `cookies_before_consent`에 넣지 않음 |
+| T158 | 세션 7일 초과·깨진 파일·다른 origin·`--no-session` | 세션 없이 검사 + 경고 |
+| T159 | 세션 + 인증 신호 + 화면·코드에 "회원 탈퇴" 없음 | `privacy/account-deletion` `needs_review` (보통). 세션 없으면 `na` |
+| T160 | 프로젝트 안의 storageState 모양 JSON이 추적되거나 무시되지 않음 | `security/secret-exposure` `fail` → 차단 |
+
+**`ux/terms-page` 적용 범위 (2026-12-04, 재현: trip_help_web)**
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T161 | 결제·로그인·사용자 게시물 모두 없음 (정보 제공 사이트, fixture `hash-router-app`) | `ux/terms-page` `na` |
+| T162 | 결제 없음 + 인증 신호(약한 신호 포함) + 약관 없음 | `fail` (보통, 차단 없음), "회원 가입이 있는 서비스는 계정 정지·탈퇴 등 이용 규칙을 약관으로 정해 두는 것이 좋습니다" |
+| T163 | 결제 없음 + 파일 업로드 입력 또는 `.insert(`·`addDoc(` + 약관 없음 | `fail`, 게시물 안내 |
+| T164 | 결제 있음 | `commerce/terms-display`만, `ux/terms-page` `na` |

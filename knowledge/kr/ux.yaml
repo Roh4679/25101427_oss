@@ -5,10 +5,18 @@
   check: auto
   # L1: 무료 서비스에는 약관 게시 법적 의무 없음, 운영 권고 (사용자 결정 2026-11-28) / I2: 분쟁 시 근거 부족 / P3: 흔히 빠짐
   factors: { L: 1, I: 2, P: 3 }
-  trigger: { not: payment_sdks }
+  # 결제 없음 + (로그인 기능 또는 사용자 게시물)일 때만 (사용자 결정 2026-12-04).
+  # 결제가 있으면 commerce/terms-display, 로그인·게시물이 없는 정보 제공 사이트는 N/A (trip_help_web 오탐).
+  # 로그인은 인증 신호 강·약 모두, 게시물은 파일 업로드 입력·DB 추가 호출(services.yaml user_content)
+  trigger: { all: [{ not: payment_sdks }, { any: [auth_signals, user_content] }] }
   trace: ["이용약관", "terms of service", "terms of use"]
   evidence:
     - page_exists: { kind: terms, match: ["terms", "이용약관"] }
+      when: auth_signals
+      message: 이용약관 페이지나 링크가 보이지 않습니다. 회원 가입이 있는 서비스는 계정 정지·탈퇴 등 이용 규칙을 약관으로 정해 두는 것이 좋습니다.
+    - page_exists: { kind: terms, match: ["terms", "이용약관"] }
+      when: { all: [user_content, { not: auth_signals }] }
+      message: 이용약관 페이지나 링크가 보이지 않습니다. 사용자가 글·파일을 올리는 서비스는 게시물 삭제 기준·권리 관계 등 이용 규칙을 약관으로 정해 두는 것이 좋습니다.
   message: 이용약관 페이지나 링크가 보이지 않습니다.
   fix: >-
     이용약관 페이지를 만들고 푸터에 링크하세요.

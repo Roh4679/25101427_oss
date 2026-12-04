@@ -8,7 +8,18 @@ vibe-signoff checklist [dir]       # 수동 체크리스트 (점수 제외)
 vibe-signoff fix --rule <id> [dir] # 해당 의무의 AI 수정 프롬프트 출력
 vibe-signoff explain <id>          # 법적 근거, L·I·P와 가중치 근거 출력
 vibe-signoff knowledge --stale <일> # verified_at이 N일보다 오래된 항목 목록
+vibe-signoff login [dir] --live <url> [--browser <name>]  # 직접 로그인해 세션 저장 (scan --live가 다시 씀)
 ```
+
+### 1.2 login (로그인 뒤 화면 크롤링, 2026-12-04 방법 A)
+
+- 보이는 브라우저 창(`headless: false`)으로 `--live` 주소를 연다. **사람이 직접 로그인**하고 터미널에서 Enter를 누르면 브라우저 세션(Playwright storageState: 쿠키·localStorage)만 저장한다. 도구는 입력란을 채우거나 비밀번호를 읽지 않는다.
+- 저장 위치: **사용자 홈** `~/.vibe-signoff/sessions/<폴더 이름>-<절대 경로 SHA-256 앞 8자>.json` (프로젝트 폴더 밖 → zip 공유·제출 때 딸려 나가지 않음, 자동 `.gitignore`가 필요 없다). 경로 해시는 소문자로 만들어 Windows 드라이브 문자 대소문자가 달라도 같은 프로젝트다. 파일 권한 0600(Windows는 무시). 내용: `{ version: 1, origin, created_at, state }` (zod 검증).
+- `scan --live`는 같은 프로젝트의 세션이 있으면 자동으로 쓴다. 쓰지 않는 경우(경고만 하고 로그인 없이 검사): 저장 후 **7일** 초과, 파일이 깨짐, 세션 origin이 `--live` origin과 다름, `--no-session`.
+- 세션으로 크롤하면: 모든 방문 페이지에 `session: true`, 리포트 `options.session: true`와 안내("테스트 계정·스테이징 환경 권장"), Fact `live_session`. 로그인 화면 글자는 판정에는 쓰되 리포트에는 "(로그인 화면 글자 생략)"으로만 보인다. 세션에 원래 있던 쿠키는 동의 전 추적 쿠키로 세지 않는다.
+- 위험한 링크 건너뛰기(세션과 상관없이 `--live` 전체): `services.yaml` `crawl_skip`의 단어(로그아웃·삭제·탈퇴·결제·구독 취소·초기화·승인, logout·delete·withdraw·unsubscribe·cancel·reset·approve·confirm·checkout·pay 등)가 주소(경로·해시·쿼리) 또는 링크 글자에 있으면, `/api/`·로그인 콜백 경로, `?action=`·`?delete=` 쿼리. 영어는 낱말 앞부분 비교(pay → payments도 건너뜀, display는 방문), 한글은 띄어쓰기 무시 포함 비교. 시작 주소는 예외. 건너뛴 주소는 리포트 `notes`에 개수와 경로(앞 5개)로 알린다.
+- 방법 B(환경 변수의 테스트 계정으로 자동 로그인)는 나중에.
+- 사람이 하는 확인(자동화 불가): `login`을 실행해 창이 뜨는지, 로그인 후 Enter → 홈 아래 파일이 생기는지, `scan --live` 결과에 로그인 뒤 화면이 방문 목록에 있는지.
 
 ### 1.1 scan 외 명령 (8단계)
 
@@ -24,6 +35,7 @@ vibe-signoff knowledge --stale <일> # verified_at이 N일보다 오래된 항�
 |---|---|---|
 | `--live <url>` | 없음 | 렌더링 검사. 이 URL과 같은 origin의 링크만 따라간다. 최대 20페이지. `playwright`·`@axe-core/playwright`가 필요하다 (선택 설치, 아래 6장) |
 | `--browser <chrome\|msedge\|chromium>` | 자동 | `--live`에 쓸 브라우저. 주지 않으면 설치된 Chrome → Edge → Playwright Chromium 순서로 찾는다 (6장). `--live` 없이 쓰면 종료 코드 2 |
+| `--no-session` | 꺼짐 | `vibe-signoff login`으로 저장한 로그인 세션을 쓰지 않는다 (1.2) |
 | `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. `--live`의 대상 URL 접속은 예외. OSV에는 `package-lock.json`의 공개 레지스트리 패키지 **이름·버전·생태계만** 보내고(사용자 코드·파일 경로·프로젝트 이름은 보내지 않는다), 리포트에 "OSV에 패키지 이름·버전 N개를 조회했습니다" 한 줄을 남긴다. lock 파일이 없거나 조회에 실패하면 경고만 하고 의존성 검사는 N/A |
 | `--ai` | 꺼짐 | LLM 의미 검사 (기획서 4.6). 켤 때 무엇을 보내는지 먼저 출력한다 |
 | `--region <kr\|global>` | `kr` | 지역 기준 (쿠키 동의 등) |

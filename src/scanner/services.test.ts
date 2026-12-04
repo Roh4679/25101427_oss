@@ -18,9 +18,12 @@ payments: []
 unsupported: []
 auth: []
 auth_calls: []
+auth_checks: []
 env_names: { public: [], restricted: [] }
 tracking_cookies: []
 axe_rules: { wcag_tags: [wcag2a], covered: {} }
+crawl_skip: { words: [logout], paths: [/api/], queries: [action] }
+user_content: [addDoc]
 `).services;
 
 const detect = (files: SourceFile[]) => servicesDetector(TABLE).detect({ root: "/", files, mode: "static" })[0]!.value;

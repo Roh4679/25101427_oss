@@ -199,11 +199,12 @@ trace: ["개인정보처리방침", "privacy policy"]   # any_of와 같은 원�
 | `privacy/consent-checkbox` | PRIV-04 | privacy | auto | 3·2·3 | `collects_personal_info` | — | 4 |
 | `privacy/minimal-collection` | PRIV-05 | privacy | semi | 3·2·2 | `collects_personal_info` | — | 7 |
 | `privacy/cookie-consent` | PRIV-06 | privacy | semi | 2·2·3 | `analytics_scripts` | `privacy/policy-page` | 4 |
+| `privacy/account-deletion` | 회원 탈퇴 (로그인 뒤 화면) | privacy | semi | 2·2·2 | `live_session` + `auth_signals` | — | 로그인 |
 | `privacy/cookie-before-consent` | PRIV-06 동의 전 쿠키 | privacy | auto | 2·2·3 | `analytics_scripts` + `scan_mode = live` | — | 6 |
 | `commerce/business-info` | COM-01 | commerce | semi | 3·2·3 | `payment_sdks` | — | 7 |
 | `commerce/refund-policy` | COM-02 | commerce | semi | 3·2·3 | `payment_sdks` | — | 7 |
 | `commerce/terms-display` | LEGAL-01 (결제 시) | commerce | auto | 3·2·3 | `payment_sdks` | — | 7 |
-| `ux/terms-page` | LEGAL-01 (무료 서비스) | ux | auto | 1·2·3 | `{ not: payment_sdks }` | — | 4 |
+| `ux/terms-page` | LEGAL-01 (무료 서비스) | ux | auto | 1·2·3 | 결제 없음 + (`auth_signals` 또는 `user_content`) (2026-12-04 좁힘: 정보 제공 사이트는 N/A) | — | 4 |
 | `advertising/unsupported-claims` | AD-01 | advertising | semi | 3·2·2 | 항상 | — | 7 |
 | `advertising/fake-reviews` | AD-02 | advertising | semi | 3·2·2 | `review_components` | — | 7 |
 | `accessibility/img-alt` | A11Y-01 | accessibility | auto | 2·1·3 | `img_missing_alt` | — | 4 |
@@ -214,7 +215,7 @@ trace: ["개인정보처리방침", "privacy policy"]   # any_of와 같은 원�
 
 처리방침 본문을 보는 의무는 모두 `privacy/policy-page`에 의존한다 (3.4).
 
-**약관 의무 분리**: 결제 기능이 있으면 전자상거래법상 사이버몰 이용약관 표시 의무로 `commerce/terms-display`(법적 의무, `principle` 필수)를 적용하고, 결제가 없는 무료 서비스에는 `ux/terms-page`를 운영 권고(L1, `principle` 생략)로 적용한다. 둘은 동시에 적용되지 않는다. 약관은 연결 화면(링크)으로 표시해도 된다.
+**약관 의무 분리**: 결제 기능이 있으면 전자상거래법상 사이버몰 이용약관 표시 의무로 `commerce/terms-display`(법적 의무, `principle` 필수)를 적용하고, 결제가 없는 무료 서비스에는 `ux/terms-page`를 운영 권고(L1, `principle` 생략)로 적용한다. 단 로그인 기능(인증 신호 강·약)이나 사용자 게시물(파일 업로드 입력, `services.yaml` `user_content` 호출)이 있을 때만이다. 로그인·게시물이 없는 정보 제공 사이트는 N/A (2026-12-04). 메시지는 상황별(회원 가입 / 게시물)로 다르다. 둘은 동시에 적용되지 않는다. 약관은 연결 화면(링크)으로 표시해도 된다.
 
 `commerce/terms-display`는 L3·I2·P3 = 18(치명)이다. 근거는 사업자 정보(COM-01)와 같은 전자상거래법 제10조 제1항이고(조문은 확인 전, `references`에 둔다), 결제 앱에서 약관 누락이 흔하다(P3). 치명 항목이므로 `trace`가 필요하고, 확실성 규칙(흔적이 없을 때만 차단)을 그대로 적용한다.
 

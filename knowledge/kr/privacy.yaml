@@ -262,3 +262,37 @@
     references:
       - candidate: 법 제16조 제1항 (개인정보의 수집 제한, 최소 수집)
         basis: 2차 자료 (사용자 제공, 2026-11-29)
+
+- id: privacy/account-deletion
+  category: privacy
+  check: semi
+  # L2: 조문 확인 전(동의 철회·처리정지 후보) / I2: 탈퇴하지 못하는 이용자 민원·신뢰 하락 / P2: 가끔 빠짐 → 8 보통
+  factors: { L: 2, I: 2, P: 2 }
+  # 로그인 뒤 화면을 봤을 때만 (vibe-signoff login + --live). 세션 없이는 계정 화면을 못 보므로 N/A
+  trigger: { all: [live_session, auth_signals] }
+  evidence:
+    # 로그인 뒤 화면 또는 코드의 글자. 탈퇴 링크는 방문하지 않지만(crawl_skip) 글자는 본문에 남는다
+    - text_contains:
+        fact: all_text
+        field: text
+        any_of: ["회원 탈퇴", "탈퇴하기", "계정 삭제", "계정 탈퇴", "서비스 탈퇴", "delete account", "delete my account", "close account"]
+  message: 로그인 뒤 화면에서 회원 탈퇴(계정 삭제) 기능이 보이지 않습니다. 가입보다 탈퇴가 어렵지 않아야 합니다.
+  fix: >-
+    계정 설정 화면에 회원 탈퇴(계정 삭제) 메뉴를 두고, 가입할 때보다 어렵지 않은 방법(같은 화면 안에서, 추가 서류·전화 없이)으로
+    탈퇴할 수 있게 하세요. 고객센터 문의 등 다른 방법으로 탈퇴를 받고 있다면 그 방법이 가입보다 어렵지 않은지 확인하고,
+    화면에 안내한 뒤 confirmations에 "privacy/account-deletion": "pass"를 적으세요.
+  principle:
+    law: 개인정보 보호법
+    article: TODO-확인필요
+    source: null
+    verified_at: null
+    references:
+      - candidate: 법 제37조 제1항 (개인정보 처리정지 요구, 동의 철회)
+        basis: 2차 자료 (사용자 제공, 2026-12-04)
+        note: 동의 철회는 2023 개정으로 들어감. law.go.kr 원문 확인 필요
+      - candidate: 법 제38조 제4항 (권리 행사 방법·절차가 개인정보 수집 방법·절차보다 어렵지 않아야 함)
+        basis: 2차 자료 (사용자 제공, 2026-12-04)
+        note: 2024.3.15 시행. law.go.kr 원문 확인 필요
+      - candidate: 전자상거래 등에서의 소비자보호에 관한 법률 제21조의2 제1항 제4호 (가입보다 탈퇴 절차를 복잡하게 하는 행위 금지)
+        basis: 2차 자료 (사용자 제공, 2026-12-04)
+        note: 결제가 있는 앱에만 해당. 다른 법률이라 이 의무의 law와 다르다. law.go.kr 원문 확인 필요

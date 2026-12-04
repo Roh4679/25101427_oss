@@ -24,6 +24,7 @@
     "privacy/cookie-consent": "na",
     "privacy/cookie-before-consent": "na",
     "privacy/minimal-collection": "na",
+    "privacy/account-deletion": "na",
     "security/secret-exposure": "pass",
     "security/db-access": "na",
     "security/dangerous-patterns": "pass",
@@ -35,7 +36,7 @@
     "security/admin-api": "na",
     "security/idor": "na",
     "security/dependencies": "na",
-    "ux/terms-page": "pass",
+    "ux/terms-page": "na",
     "ux/button-labels": "pass"
   },
   "verdict": "ready",

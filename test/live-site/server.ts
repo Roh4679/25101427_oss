@@ -46,6 +46,42 @@ export async function startSite(otherOrigin = "http://127.0.0.1:9"): Promise<Tes
   return { url, requests, close: () => new Promise((r) => server.close(() => r())) };
 }
 
+// 로그인 사이트: 쿠키 sid=ok가 있어야 /account·/orders가 열린다. /account에는 눌리면 안 되는 링크가 많다.
+// requests에는 경로와 쿼리를 함께 남긴다 (위험한 주소로 간 요청이 0건인지 확인).
+export const LOGIN_DANGER = ["/logout", "/account/delete", "/settings", "/api/me", "/auth/callback", "/billing", "/account/withdraw", "/pay"];
+export async function startLoginSite(): Promise<TestSite> {
+  const requests: string[] = [];
+  const html = (body: string) => `<!doctype html><html lang="ko"><head><meta charset="UTF-8"><title>t</title></head><body>${body}</body></html>`;
+  const server = createServer((req, res) => {
+    const url = req.url ?? "/";
+    const path = url.split("?")[0]!;
+    requests.push(url);
+    const loggedIn = /(?:^|;\s*)sid=ok(?:;|$)/.test(req.headers.cookie ?? "");
+    const send = (status: number, body: string, headers: Record<string, string> = {}) => {
+      res.writeHead(status, { "content-type": "text/html; charset=utf-8", ...headers });
+      res.end(body);
+    };
+    if (path === "/") return send(200, html('<h1>주문 관리</h1><a href="/account">내 계정</a> <a href="/login">로그인</a>'));
+    if (path === "/login") return send(200, html('<form><input type="email" aria-label="이메일"><input type="password" aria-label="비밀번호"><button>로그인</button></form>'));
+    if ((path === "/account" || path === "/orders") && !loggedIn) return send(302, "", { location: "/login" });
+    if (path === "/account")
+      return send(
+        200,
+        html(
+          `<h1>내 계정</h1><p style="color:#c8c8c8;background:#fff">홍길동 고객님의 주문 3건</p>
+<a href="/orders">주문 내역</a>
+<a href="/logout">로그아웃</a> <a href="/account/delete">계정 삭제</a> <a href="/settings?action=reset">설정</a>
+<a href="/api/me">내 정보</a> <a href="/auth/callback?code=1">다시 연결</a> <a href="/billing">구독 취소</a>
+<a href="/account/withdraw">회원 탈퇴</a> <a href="/pay">Pay now</a>`,
+        ),
+      );
+    if (path === "/orders") return send(200, html("<h1>주문 내역</h1><p>결제 후 7일 이내 청약철회가 가능합니다.</p>"));
+    return send(404, html("<h1>없음</h1>"));
+  });
+  const url = await listen(server);
+  return { url, requests, close: () => new Promise((r) => server.close(() => r())) };
+}
+
 // 다른 origin: 요청을 기록만 한다 (열리면 안 된다)
 export async function startOtherOrigin(): Promise<TestSite> {
   const requests: string[] = [];

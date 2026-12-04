@@ -147,7 +147,9 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
     const hit = findPages(asArray(facts.get("pages")) as PageRoute[], e.page_exists);
     const byConfig = configPageCheck(ctx, hit);
     if (byConfig) return byConfig;
-    return hit.length > 0 ? step("pass", 1, [], [], hit) : step("fail", 0, ["page_missing"]);
+    if (hit.length > 0) return step("pass", 1, [], [], hit);
+    // 증거의 원인별 message가 있으면 그것으로 (없으면 항목 message + 찾아본 범위가 뒤에서 붙는다)
+    return step("fail", 0, ["page_missing"], e.message ? [{ message: e.message, fix: ctx.o.fix ?? "", searched: searchedScope(ctx.facts) }] : []);
   }
   if ("page_text_contains" in e) {
     const hit = findPages(asArray(facts.get("pages")) as PageRoute[], e.page_text_contains.page).filter((p) => !isGone(p));
@@ -279,6 +281,8 @@ function factOf(e: Evidence): string | undefined {
   return undefined;
 }
 
+export const REDACTED_TEXT = "(로그인 화면 글자 생략)";
+
 // show 틀: {필드}를 원소 값으로. 모든 칸을 채울 수 있는 첫 틀을 쓴다. 표시 이름은 "Fact.필드" 경로로 찾는다.
 export function renderShow(templates: string[], el: unknown, fact: string | undefined, labels: Labels): string | undefined {
   for (const t of templates) {
@@ -318,7 +322,9 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
   // 걸린 원소 하나 → Finding. locate가 있으면 그 경로의 위치마다 하나씩, show가 있으면 위치 옆 내용을 채운다.
   const finding = (el: unknown, e: Evidence): Finding[] => {
     const at = e.locate ? pluck(el, splitPath(e.locate)).map(locOf).filter((l) => l !== undefined) : [];
-    const detail = e.show ? renderShow(e.show, el, factOf(e), labels) : undefined;
+    // 로그인 세션으로 본 화면의 글자(redacted)는 판정에는 쓰되 리포트에는 인용하지 않는다
+    const hidden = el !== null && typeof el === "object" && (el as { redacted?: unknown }).redacted === true;
+    const detail = e.show ? (hidden ? REDACTED_TEXT : renderShow(e.show, el, factOf(e), labels)) : undefined;
     const locations = at.length > 0 ? at : [locOf(el)];
     return locations.map((location) => ({ ...base(e.message), ...(location ? { location } : {}), ...(detail ? { detail } : {}) }));
   };

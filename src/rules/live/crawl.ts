@@ -24,12 +24,52 @@ export interface LivePage {
   contrast: { selector: string; text: string; ratio: number; expected: string }[];
   forms: { total: number; missing: number };
   errors?: { check: LiveCheck; message: string }[]; // 이 페이지에서 실행하지 못한 검사 (다른 검사는 계속한다)
+  session?: boolean; // 저장한 로그인 세션으로 방문함 (글자를 리포트에 인용하지 않는다)
 }
 
 export interface LiveResult {
   startUrl: string;
   pages: LivePage[];
-  firstCookies: { name: string; domain: string }[]; // 첫 페이지를 연 직후, 아무것도 누르기 전
+  firstCookies: { name: string; domain: string }[]; // 첫 페이지를 연 직후, 아무것도 누르기 전 (세션에 있던 쿠키는 뺀다)
+  skipped?: string[]; // 위험할 수 있어 방문하지 않은 주소 (services.yaml crawl_skip)
+  session?: { createdAt: string }; // 로그인 세션으로 크롤함
+}
+
+export interface CrawlSkip {
+  words: string[];
+  paths: string[];
+  queries: string[];
+}
+
+export interface CrawlOptions {
+  skip?: CrawlSkip;
+  storageState?: { cookies: { name: string; domain: string }[]; origins: unknown[] };
+  sessionCreatedAt?: string;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// 로그아웃·삭제·결제처럼 링크만 열어도 무언가 실행될 수 있는 주소 (주소의 경로·해시·쿼리 또는 링크 글자로 판단)
+export function riskyLink(url: string, text: string, skip: CrawlSkip): boolean {
+  const u = new URL(url);
+  let target = `${u.pathname}${u.hash} ${u.search}`;
+  try {
+    target = decodeURIComponent(target);
+  } catch {
+    // 잘못된 % 인코딩은 그대로 비교한다
+  }
+  target = target.toLowerCase();
+  if (skip.paths.some((p) => target.includes(p.toLowerCase()))) return true;
+  if ([...u.searchParams.keys()].some((k) => skip.queries.includes(k.toLowerCase()))) return true;
+  const label = text.toLowerCase();
+  // sign-out·log_out → signout·logout, 링크 글자 "Log out"은 띄어쓰기를 지운 것도 본다
+  const hay = [target.replace(/[-_]/g, ""), label.replace(/[-_]/g, ""), label.replace(/[\s\-_]/g, "")];
+  return skip.words.some((w) => {
+    const word = w.toLowerCase().replace(/[\s\-_]/g, "");
+    // 영어는 낱말 앞부분으로 (pay → payments는 건너뛰고 display는 아님), 한글은 띄어쓰기를 무시하고 포함 여부로
+    if (/^[a-z]/.test(word)) return hay.some((h) => new RegExp(`(?:^|[^a-z])${escapeRe(word)}`).test(h));
+    return hay.some((h) => h.replace(/\s/g, "").includes(word));
+  });
 }
 
 // 해시 라우트(#/…, #!/…)는 다른 화면이다. 일반 앵커(#section)는 같은 페이지
@@ -95,7 +135,9 @@ async function axeCheck(tools: LiveTools, page: Page): Promise<Pick<LivePage, "a
 
 const message = (e: unknown) => (e instanceof Error ? e.message.split("\n")[0]! : String(e));
 
-async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page: LivePage; links: string[] }> {
+type Link = { href: string; text: string };
+
+async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page: LivePage; links: Link[] }> {
   let status = 0;
   const empty = { title: "", text: "", hasPassword: false, axe: [], contrast: [], forms: { total: 0, missing: 0 } };
   try {
@@ -108,7 +150,7 @@ async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page:
   }
   // SPA는 load 뒤에 화면을 그린다: 네트워크가 잠잠해질 때까지 조금 기다린다 (최대 5초)
   await page.waitForLoadState("networkidle", { timeout: SETTLE_MS }).catch(() => undefined);
-  const info = (await page.evaluate(PAGE_INFO)) as { title: string; text: string; hasPassword: boolean; links: string[] };
+  const info = (await page.evaluate(PAGE_INFO)) as { title: string; text: string; hasPassword: boolean; links: Link[] };
   const ok = status >= 200 && status < 300;
   const errors: NonNullable<LivePage["errors"]> = [];
   // 검사 하나가 실패해도 그 검사만 "실행하지 못함"으로 남기고 계속한다
@@ -131,33 +173,42 @@ async function visit(tools: LiveTools, page: Page, url: string): Promise<{ page:
 }
 
 // startUrl에서 너비 우선으로 같은 origin 페이지를 최대 20개 연다. extra(설정 파일 pages의 같은 origin 주소)는 먼저 넣는다.
-export async function crawl(tools: LiveTools, browser: Browser, startUrl: string, extra: string[] = []): Promise<LiveResult> {
+// storageState(저장한 로그인 세션)를 주면 그 쿠키로 연다. skip에 걸리는 주소는 시작 주소 말고는 열지 않는다.
+export async function crawl(tools: LiveTools, browser: Browser, startUrl: string, extra: string[] = [], opts: CrawlOptions = {}): Promise<LiveResult> {
   const origin = new URL(startUrl).origin;
-  const context = await browser.newContext();
+  const session = opts.storageState !== undefined;
+  const context = await browser.newContext(session ? { storageState: opts.storageState as never } : {});
+  const sessionCookies = new Set((opts.storageState?.cookies ?? []).map((c) => `${c.name}|${c.domain}`));
   try {
     const page = await context.newPage();
     const start = sameOriginUrl(startUrl, startUrl, origin)!;
-    const queue = [start, ...extra.flatMap((u) => sameOriginUrl(u, startUrl, origin) ?? [])];
-    const seen = new Set(queue);
+    const seen = new Set([start]);
+    const skipped: string[] = [];
+    const queue = [start];
+    const enqueue = (href: string, base: string, text: string) => {
+      const u = sameOriginUrl(href, base, origin);
+      if (!u || seen.has(u)) return;
+      seen.add(u);
+      if (opts.skip && riskyLink(u, text, opts.skip)) skipped.push(u);
+      else queue.push(u);
+    };
+    for (const u of extra) enqueue(u, startUrl, "");
     const pages: LivePage[] = [];
     let firstCookies: LiveResult["firstCookies"] = [];
     while (queue.length > 0 && pages.length < MAX_PAGES) {
       const url = queue.shift()!;
-      const { page: p, links } = await visit(tools, page, url);
+      const { page: visited, links } = await visit(tools, page, url);
+      const p = session ? { ...visited, session: true } : visited;
       // 시작 페이지가 열리지 않으면 렌더링 결과가 없는 것이다 → 통과로 두지 않고 오류로 멈춘다
       if (pages.length === 0 && !(p.status >= 200 && p.status < 300))
         throw new UserError(`--live 시작 주소를 열 수 없습니다 (${p.status || "연결 실패·시간 초과"}): ${url}`);
-      if (pages.length === 0) firstCookies = (await context.cookies()).map((c) => ({ name: c.name, domain: c.domain }));
+      // 세션에 원래 있던 쿠키는 "동의 전에 생긴 쿠키"가 아니다
+      if (pages.length === 0)
+        firstCookies = (await context.cookies()).filter((c) => !sessionCookies.has(`${c.name}|${c.domain}`)).map((c) => ({ name: c.name, domain: c.domain }));
       pages.push(p);
-      for (const href of links) {
-        const u = sameOriginUrl(href, p.finalUrl, origin);
-        if (u && !seen.has(u)) {
-          seen.add(u);
-          queue.push(u);
-        }
-      }
+      for (const link of links) enqueue(link.href, p.finalUrl, link.text);
     }
-    return { startUrl: start, pages, firstCookies };
+    return { startUrl: start, pages, firstCookies, skipped, ...(session ? { session: { createdAt: opts.sessionCreatedAt ?? "" } } : {}) };
   } finally {
     await context.close();
   }

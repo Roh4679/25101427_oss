@@ -24,12 +24,13 @@
     "privacy/embed-disclosure": "na",
     "privacy/consent-checkbox": "na",
     "privacy/minimal-collection": "na",
+    "privacy/account-deletion": "na",
     "privacy/cookie-consent": "na",
     "privacy/cookie-before-consent": "na",
     "commerce/business-info": "na",
     "commerce/refund-policy": "na",
     "commerce/terms-display": "na",
-    "ux/terms-page": "pass",
+    "ux/terms-page": "na",
     "advertising/unsupported-claims": "pass",
     "advertising/fake-reviews": "na",
     "accessibility/img-alt": "partial",
@@ -42,5 +43,5 @@
   "blockers": [
     "security/secret-exposure"
   ],
-  "score": 55
+  "score": 50
 }

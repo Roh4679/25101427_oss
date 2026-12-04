@@ -24,6 +24,7 @@
     "privacy/cookie-consent": "na",
     "privacy/cookie-before-consent": "na",
     "privacy/minimal-collection": "pass",
+    "privacy/account-deletion": "na",
     "security/secret-exposure": "pass",
     "security/db-access": "na",
     "security/dangerous-patterns": "pass",

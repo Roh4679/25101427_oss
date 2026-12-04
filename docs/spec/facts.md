@@ -82,7 +82,7 @@ interface PageRoute {
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
 | `personal_forms` | `PersonalForm[]` | `forms` | 개인정보 필드가 하나 이상 있는 폼 | 4 |
-| `auth_signals` | `{ kind: "library" \| "call" \| "screen"; name: string } & Loc[]` | `auth` | 로그인·가입 신호: 인증 라이브러리(`services.yaml` `auth`: NextAuth, Clerk, Supabase Auth 도우미, Firebase Auth(RN) 등), 로그인·가입 호출(`services.yaml` `auth_calls`), `Login`·`SignUp` 이름의 화면 컴포넌트·파일. **강도**: `call`은 강한 신호(`collects_personal_info` 확정 → 처리방침 흔적이 없으면 차단), `library`·`screen`은 약한 신호(폼이 없으면 개인정보 의무를 확인 필요로) | 7 |
+| `auth_signals` | `{ kind: "library" \| "call" \| "screen" \| "session_check" \| "policy"; name: string } & Loc[]` | `auth` | 로그인·가입 신호: 인증 라이브러리(`services.yaml` `auth`: NextAuth, Clerk, Supabase Auth 도우미, Firebase Auth(RN) 등), 로그인·가입 호출(`services.yaml` `auth_calls`), `Login`·`SignUp` 이름의 화면 컴포넌트·파일, 로그인 상태 확인 호출(`services.yaml` `auth_checks`: `auth.getUser`, `onAuthStateChanged` 등, 2026-12-04), 마이그레이션 SQL의 `auth.uid()`·`auth.jwt()`와 Firebase 규칙의 `request.auth`(파일마다 첫 위치 하나, 주석 제외, 2026-12-04). **강도**: `call`은 강한 신호(`collects_personal_info` 확정 → 처리방침 흔적이 없으면 차단), 나머지는 약한 신호(폼이 없으면 개인정보 의무를 확인 필요로) | 7 |
 | `collects_personal_info` | `boolean` | `forms` | `personal_forms`가 비어 있지 않거나, 로그인·가입 함수 호출(`services.yaml` `auth_calls`: `auth.signUp`, `auth.signInWithOAuth`, `signInWithEmailAndPassword` 등)이 있음. 이메일 로그인은 이메일·비밀번호를, OAuth 로그인도 최소 이메일·식별자를 받아 저장하므로 호출만으로 확정한다 | 4 |
 | `analytics_scripts` | `{ vendor: string } & Loc[]` | `scripts` | `ga4`, `gtm`, `meta_pixel`, `mixpanel`, `kakao_pixel`, `naver_analytics` 등 | 4 |
 | `external_embeds` | `{ domain: string; tag: "iframe" \| "script" } & Loc[]` | `scripts` | 외부 도메인 iframe·script. 분석 툴로 이미 분류된 것은 제외 | 4 |
@@ -110,6 +110,7 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | `buttons` | `{ label: string } & Loc[]` | `content` | `<button>`, `input[type=submit\|button]`, `role="button"`의 라벨. 라벨 없음은 `""` | 7 |
 | `review_components` | `Loc[]` | `content` | 이름에 review·testimonial·후기가 들어간 컴포넌트 | 7 |
 | `hardcoded_reviews` | `{ count: number } & Loc[]` | `content` | 후기 컴포넌트 안의 하드코딩 배열(이름 + 별점/본문 필드를 가진 객체 2개 이상) | 7 |
+| `user_content` | `{ kind: "file_upload" \| "db_insert"; name: string } & Loc[]` | `user-content` | 사용자 게시물 신호. `file_upload`: `<input type="file">` (주석 제외), `db_insert`: `services.yaml` `user_content`의 호출(`.insert(`, `addDoc(` 등, 주석·문자열 제외). `ux/terms-page` 적용 조건 | 8 |
 
 ### 4.1 `all_text` 수집 범위
 
@@ -148,6 +149,7 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | `gitignored` | `string[]` | adapters/git / `gitignore` | 수집한 파일 중 무시 규칙에 걸리는 파일 경로. git이 있으면 `git check-ignore`, 없으면 스캔 루트 안의 `.gitignore`들을 직접 해석한다 (fallback) | 5 |
 | `env_files` | `{ path: string; gitignored: boolean; git_tracked: boolean \| null }[]` | `secrets` | `.env`, `.env.*` 파일 (`.env.example`, `.env.sample`, `.env.template` 제외). `git_tracked`가 없으면 `null` | 5 |
 | `env_files_exposed` | `{ reason: "tracked" \| "not_ignored" } & Loc[]` | `secrets` | `env_files` 중 `git_tracked: true`이거나 `gitignored: false`인 파일. 둘 다면 `tracked` | 5 |
+| `session_files_exposed` | `{ reason: "tracked" \| "not_ignored" } & Loc[]` | `secrets` | 프로젝트 안의 로그인 세션 파일(`.json` 중 `"cookies": [`와 `"origins": [`가 모두 있는 Playwright storageState 모양)이 git에 추적되거나 무시되지 않음. 이 도구의 세션은 사용자 홈(`~/.vibe-signoff/sessions`)에 두므로 여기 걸리는 것은 다른 도구가 만든 파일이다 | 8 |
 | `secrets_exposed` | `{ rule: string; name?: string; masked: string; via: "hardcoded" \| "public_env" \| "env_file" } & Loc[]` | `secrets` / adapters/gitleaks | 비밀값 후보. `via`: `hardcoded` = 소스 코드에 직접 씀, `public_env` = 클라이언트에 노출되는 변수(`NEXT_PUBLIC_*`, `VITE_*`)에 비밀값, `env_file` = 그 밖의 `.env` 변수. `name`: `.env` 변수 이름, 또는 코드에서 값 바로 앞의 `이름 =`·`이름:`. 값 형식(키 형식, `://아이디:비밀번호@`)이면 이름과 무관하게, 아니면 이름(SECRET·SERVICE_ROLE·PRIVATE_KEY·API_KEY·TOKEN·PASSWORD·DATABASE_URL)으로 판단한다. **공개용으로 설계된 이름(`services.yaml` `env_names.public`)과 제한 필요 이름(`env_names.restricted`)은 제외** | 5 |
 | `public_keys_needing_restriction` | `{ name: string } & Loc[]` | `secrets` | `.env`의 변수 중 이름이 `services.yaml` `env_names.restricted`(Google Maps 키 등)에 맞는 것. 공개되지만 허용 도메인·API 제한이 필요한 키 | 5 |
 | `supabase_migrations` | `string[]` | `supabase` | `supabase/` 아래 `.sql` 파일 경로 (경로순) | 5 |
@@ -193,6 +195,7 @@ git 추적 규칙
 | `axe_violations` | `{ id: string; impact: string; nodes: number; targets: string[]; tags: string[]; level: "wcag" \| "best-practice"; covered_by?: string; judged: boolean; url: string }[]` | `axe` | axe-core 결과 요약. `targets`: 대표 요소 선택자 최대 3개. `level`: `services.yaml` `axe_rules.wcag_tags`(WCAG A·AA) 태그가 있으면 `wcag`. `covered_by`: 별도 의무가 다루는 규칙(color-contrast, image-alt). `judged`: `wcag`이고 `covered_by`가 없음 → axe 요약 판정에 넣는다. 나머지 best-practice는 리포트 `advisories`(참고, 판정 제외) | 6 |
 | `contrast_failures` | `{ selector: string; text: string; ratio: number; expected: string; url: string }[]` | `axe` | axe `color-contrast` 위반. `text`: 요소 글자 앞 20자, `ratio`: 실제 대비, `expected`: 기준 (예: `4.5:1`) | 6 |
 | `live_check_errors` | `{ check: "axe" \| "keyboard"; message: string; url: string }[]` | `crawl` | 그 페이지에서 실행하지 못한 렌더링 검사. 해당 의무만 확인 필요가 되고, 다른 검사와 정적 결과는 그대로 낸다 | 6 |
+| `live_session` | `true` | `crawl` | `--live`가 저장한 로그인 세션(`vibe-signoff login`)으로 방문했을 때만 만든다. 세션 없이는 Fact가 없다. 이때 `all_text`의 렌더링 조각에는 `redacted: true`가 붙고(판정에는 쓰되 리포트에 인용하지 않음), `contrast_failures.text`는 "(로그인 화면 글자 생략)"이다. `cookies_before_consent`에서는 세션에 원래 있던 쿠키를 뺀다 | 8 |
 | `keyboard_forms` | `{ total: number; missing: number; items: { url: string }[] }` | `keyboard` | 렌더링한 페이지의 폼 중 Tab만으로 모든 입력란과 제출 버튼에 닿지 못한 폼 수 (`img_missing_alt`와 같은 `total/missing/items` 형태). 폼이 없으면 Fact를 만들지 않는다 | 6 |
 | `cookies_before_consent` | `{ name: string; domain: string; url: string }[]` | `cookies` | 첫 페이지를 연 직후(아무것도 누르기 전) 설정된 쿠키 중 이름이 `services.yaml` `tracking_cookies`에 맞는 것 | 6 |
 

@@ -24,6 +24,7 @@
     "privacy/embed-disclosure": "na",
     "privacy/consent-checkbox": "fail",
     "privacy/minimal-collection": "needs_review",
+    "privacy/account-deletion": "na",
     "privacy/cookie-consent": "na",
     "privacy/cookie-before-consent": "na",
     "commerce/business-info": "na",

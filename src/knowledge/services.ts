@@ -35,6 +35,8 @@ const fileSchema = z
     auth: z.array(serviceSchema),
     // 로그인·가입 함수 호출 (강한 신호: collects_personal_info 확정)
     auth_calls: z.array(z.string().regex(/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/, "함수 이름 또는 점 경로")),
+    // 로그인 상태 확인 호출 (약한 신호). 형식은 auth_calls와 같다
+    auth_checks: z.array(z.string().regex(/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/, "함수 이름 또는 점 경로")),
     // 환경 변수 이름 (클라이언트 접두사 NEXT_PUBLIC_·VITE_ 등을 뗀 뒤 비교)
     env_names: z
       .object({
@@ -46,6 +48,16 @@ const fileSchema = z
     tracking_cookies: z.array(z.string().min(1)),
     axe_rules: z
       .object({ wcag_tags: z.array(z.string().min(1)).min(1), covered: z.record(z.string(), z.string().regex(/^[a-z]+\/[a-z0-9-]+$/)) })
+      .strict(),
+    // 사용자 게시물을 추가하는 호출 (ux/terms-page 적용 조건). ".이름"은 메서드, "이름"은 함수
+    user_content: z.array(z.string().regex(/^\.?[A-Za-z_$][\w$]*$/, "함수 이름 또는 .메서드 이름")).min(1),
+    // --live에서 방문하지 않을 링크 (로그아웃·삭제·결제 등)
+    crawl_skip: z
+      .object({
+        words: z.array(z.string().min(1)).min(1),
+        paths: z.array(z.string().regex(/^\//, "/로 시작하는 경로")).min(1),
+        queries: z.array(z.string().min(1)).min(1),
+      })
       .strict(),
   })
   .strict();

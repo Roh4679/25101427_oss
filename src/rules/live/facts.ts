@@ -1,3 +1,4 @@
+import { REDACTED_TEXT } from "../../knowledge/evaluate.js";
 import type { PageRoute } from "../../types.js";
 import type { LiveResult } from "./crawl.js";
 
@@ -5,7 +6,7 @@ import type { LiveResult } from "./crawl.js";
 
 export interface LiveFacts {
   pages: PageRoute[]; // source: "live"
-  texts: { text: string; source: "live"; url: string }[]; // all_text에 더할 조각
+  texts: { text: string; source: "live"; url: string; redacted?: true }[]; // all_text에 더할 조각. redacted: 로그인 화면이라 리포트에 인용하지 않음
   facts: { key: string; value: unknown }[];
 }
 
@@ -42,13 +43,14 @@ export function liveFacts(live: LiveResult, isTracking: (name: string) => boolea
     login_redirect: new URL(p.finalUrl).pathname !== new URL(p.url).pathname && p.hasPassword,
     ...(isFallback(p, i) ? { same_as_start: true } : {}),
   }));
-  const texts = ok.flatMap((p) => (p.text.trim() ? [{ text: p.text, source: "live" as const, url: p.url }] : []));
+  const texts = ok.flatMap((p) => (p.text.trim() ? [{ text: p.text, source: "live" as const, url: p.url, ...(p.session ? { redacted: true as const } : {}) }] : []));
 
   const formTotal = ok.reduce((s, p) => s + p.forms.total, 0);
   const facts = [
     { key: "cookies_before_consent", value: live.firstCookies.filter((c) => isTracking(c.name)).map((c) => ({ ...c, url: live.startUrl })) },
     { key: "axe_violations", value: ok.flatMap((p) => p.axe.map((v) => ({ ...v, ...classifyAxe(v, axeRules), url: p.url }))) },
-    { key: "contrast_failures", value: ok.flatMap((p) => p.contrast.map((c) => ({ ...c, url: p.url }))) },
+    // 로그인 화면의 글자 미리보기는 가린다 (개인정보가 리포트에 남지 않게)
+    { key: "contrast_failures", value: ok.flatMap((p) => p.contrast.map((c) => ({ ...c, ...(p.session ? { text: REDACTED_TEXT } : {}), url: p.url }))) },
     // 실행하지 못한 렌더링 검사 (그 의무만 확인 필요가 된다)
     { key: "live_check_errors", value: live.pages.flatMap((p) => (p.errors ?? []).map((e) => ({ ...e, url: p.url }))) },
     ...(formTotal > 0

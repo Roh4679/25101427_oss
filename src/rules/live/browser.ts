@@ -33,10 +33,11 @@ export const BROWSER_ORDER: BrowserName[] = ["chrome", "msedge", "chromium"];
 const LABEL: Record<BrowserName, string> = { chrome: "Chrome", msedge: "Edge", chromium: "Playwright Chromium" };
 
 // preferred를 주면(--browser) 그것만 쓴다. 실패하면 그 브라우저의 설치 안내.
-export async function launchBrowser(tools: LiveTools, preferred?: BrowserName): Promise<Browser> {
+// headless: false는 login 명령용 (사람이 직접 로그인하는 보이는 창)
+export async function launchBrowser(tools: LiveTools, preferred?: BrowserName, headless = true): Promise<Browser> {
   for (const name of preferred ? [preferred] : BROWSER_ORDER) {
     try {
-      return await tools.playwright.chromium.launch(name === "chromium" ? {} : { channel: name });
+      return await tools.playwright.chromium.launch({ headless, ...(name === "chromium" ? {} : { channel: name }) });
     } catch {
       // 다음 후보
     }

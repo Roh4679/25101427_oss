@@ -21,13 +21,14 @@ import { imagesDetector } from "./rules/static/images.js";
 import { scriptsDetector } from "./rules/static/scripts.js";
 import { textDetector } from "./rules/static/text.js";
 import { authzDetector } from "./rules/static/authz.js";
+import { userContentDetector } from "./rules/static/user-content.js";
 import { databaseDetector } from "./rules/static/database.js";
 import { patternsDetector } from "./rules/static/patterns.js";
 import { secretsDetector } from "./rules/static/secrets.js";
 import { readGit } from "./adapters/git.js";
 import { gitignoreMatcher } from "./scanner/gitignore.js";
 import { cookieMatcher } from "./knowledge/services.js";
-import type { LiveResult } from "./rules/live/crawl.js";
+import type { CrawlSkip, LiveResult } from "./rules/live/crawl.js";
 import { liveFacts, type AxeRules } from "./rules/live/facts.js";
 import { summarize } from "./score/index.js";
 import { buildResults } from "./score/results.js";
@@ -49,15 +50,18 @@ export interface Knowledge {
   unsupported: (Service & { kind: string })[];
   auth: Service[];
   authCalls: string[];
+  authChecks: string[]; // 로그인 상태 확인 호출 (약한 신호)
   envNames: EnvNames;
   trackingCookies: string[];
   axeRules: AxeRules;
+  crawlSkip: CrawlSkip; // --live에서 방문하지 않을 링크
+  userContent: string[]; // 사용자 게시물을 추가하는 호출
   labels: Labels;
   checklist: ChecklistItem[];
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, payments, unsupported, auth, auth_calls, env_names, tracking_cookies, axe_rules } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, unsupported, auth, auth_calls, auth_checks, env_names, tracking_cookies, axe_rules, crawl_skip, user_content } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
@@ -65,9 +69,12 @@ export const loadDefaultKnowledge = (): Knowledge => {
     unsupported,
     auth,
     authCalls: auth_calls,
+    authChecks: auth_checks,
     envNames: env_names,
     trackingCookies: tracking_cookies,
     axeRules: axe_rules,
+    crawlSkip: crawl_skip,
+    userContent: user_content,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
     checklist: loadChecklist(`${KNOWLEDGE_DIR}checklist.yaml`),
   };
@@ -113,8 +120,8 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   ];
 
   const detectors = [
-    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth, kb.authCalls), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector(kb.authCalls), scriptsDetector, imagesDetector,
-    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, authzDetector, patternsDetector,
+    projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth, kb.authCalls, kb.authChecks), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector(kb.authCalls), scriptsDetector, imagesDetector,
+    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, authzDetector, patternsDetector, userContentDetector(kb.userContent),
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 
@@ -125,6 +132,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     const allText = facts.find((f) => f.key === "all_text")!;
     allText.value = [...(allText.value as unknown[]), ...rendered.texts];
     facts.push(...rendered.facts);
+    if (live?.session) facts.push({ key: "live_session", value: true });
   }
   const factMap = new Map(facts.map((f) => [f.key, f.value]));
   const evals = new Map(kb.obligations.map((o) => [o.id, evaluate(o, factMap, mode, kb.labels)]));
@@ -143,6 +151,15 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     notes.push(
       '해시 라우팅(#/)을 쓰는 것 같은데 화면을 1개만 방문했습니다. 다른 화면을 찾지 못했다면 signoff.config.json의 pages.visit에 해시 주소를 직접 적으세요 (예: "pages": { "visit": ["/#/plan", "/#/rates"] }).',
     );
+  if (live?.session)
+    notes.push(
+      "저장한 로그인 세션으로 검사했습니다 (vibe-signoff login). 실제 사용자 데이터가 바뀌지 않도록 테스트 계정·스테이징 환경을 권장합니다. 로그인 화면의 글자는 리포트에 인용하지 않습니다.",
+    );
+  const skipped = live?.skipped ?? [];
+  if (skipped.length > 0) {
+    const shown = skipped.slice(0, 5).map((u) => new URL(u).pathname + (/^#!?\//.test(new URL(u).hash) ? new URL(u).hash : ""));
+    notes.push(`로그아웃·삭제·결제처럼 열기만 해도 실행될 수 있는 링크 ${skipped.length}개는 방문하지 않았습니다: ${shown.join(", ")}${skipped.length > 5 ? " 등" : ""}.`);
+  }
   // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
   const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));
   const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
@@ -157,6 +174,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     options: {
       mode,
       ...(live ? { liveUrl: live.startUrl, livePages: live.pages.length } : {}),
+      ...(live?.session ? { session: true as const } : {}),
       network: options.network,
       region: options.region,
       ...(audit ? { osv: { queried: audit.queried } } : {}),

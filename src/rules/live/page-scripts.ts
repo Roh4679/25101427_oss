@@ -3,12 +3,15 @@
 // "ReferenceError: __name is not defined"로 멈춘다. 문자열은 트랜스파일러가 건드리지 않는다.
 // 이 파일에는 page.evaluate용 문자열만 둔다 (crawl.ts가 함수를 넘기지 않는지 테스트가 확인한다).
 
-// 제목, 본문, 비밀번호 입력란, 링크 (react-router <Link>도 <a href>로 렌더링된다)
+// 제목, 본문, 비밀번호 입력란, 링크 주소와 글자 (react-router <Link>도 <a href>로 렌더링된다).
+// 링크 글자는 위험한 링크(로그아웃·삭제 등)를 거르는 데만 쓴다.
 export const PAGE_INFO = `(() => ({
   title: document.title,
   text: document.body ? document.body.innerText : "",
   hasPassword: document.querySelector("input[type=password]") !== null,
-  links: Array.from(document.querySelectorAll("a[href]")).map(function (a) { return a.href; })
+  links: Array.from(document.querySelectorAll("a[href]")).map(function (a) {
+    return { href: a.href, text: (a.innerText || a.getAttribute("aria-label") || a.getAttribute("title") || "").slice(0, 100) };
+  })
 }))()`;
 
 // 폼마다 보이는 입력란·버튼에 표시(data-vs-key)를 달고, 입력란·제출 버튼 키 목록을 돌려준다 (최대 5개 폼)

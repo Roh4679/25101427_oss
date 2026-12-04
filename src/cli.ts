@@ -14,7 +14,8 @@ import { renderFixPrompt } from "./reporters/prompt.js";
 import { renderSarif } from "./reporters/sarif.js";
 import { renderTerminal } from "./reporters/terminal.js";
 import { BROWSER_ORDER, launchBrowser, loadLiveTools, type BrowserName } from "./rules/live/browser.js";
-import { crawl, type LiveResult } from "./rules/live/crawl.js";
+import { crawl, type CrawlOptions, type LiveResult } from "./rules/live/crawl.js";
+import { loadSession, saveSession, SESSION_MAX_DAYS, sessionFile, type StorageState } from "./rules/live/session.js";
 import { loadDefaultKnowledge, scan, TOOL_VERSION } from "./scan.js";
 import { collectFiles } from "./scanner/files.js";
 import { hashRoutes } from "./scanner/routes/code-routes.js";
@@ -26,6 +27,7 @@ type Format = "terminal" | "json" | "markdown" | "html" | "sarif";
 interface ScanFlags {
   live?: string;
   browser?: BrowserName;
+  session: boolean; // --no-session이면 false
   network: boolean;
   ai?: boolean;
   region?: "kr" | "global";
@@ -47,11 +49,60 @@ function projectRoot(dirArg: string | undefined): string {
 }
 
 // 사용자가 준 URL과 같은 origin만 연다. 설정 파일 pages의 같은 origin 주소도 함께 연다.
-async function renderLive(url: string, pages: string[], preferred?: BrowserName): Promise<LiveResult> {
+async function renderLive(url: string, pages: string[], preferred: BrowserName | undefined, opts: CrawlOptions): Promise<LiveResult> {
   const tools = await loadLiveTools();
   const browser = await launchBrowser(tools, preferred);
   try {
-    return await crawl(tools, browser, url, pages);
+    return await crawl(tools, browser, url, pages, opts);
+  } finally {
+    await browser.close();
+  }
+}
+
+// 위험한 링크 목록 + (있으면) 저장한 로그인 세션. 세션은 --live 주소와 origin이 같고 7일 안일 때만 쓴다.
+function crawlOptions(root: string, flags: ScanFlags, warn: (m: string) => void): CrawlOptions {
+  const opts: CrawlOptions = { skip: loadDefaultKnowledge().crawlSkip };
+  if (!flags.session || !flags.live) return opts;
+  const file = sessionFile(root);
+  const loaded = loadSession(file);
+  if (loaded.status === "expired") warn(`저장한 로그인 세션이 ${SESSION_MAX_DAYS}일이 지나 쓰지 않습니다 (${loaded.createdAt.slice(0, 10)} 저장). vibe-signoff login으로 다시 로그인하세요.`);
+  if (loaded.status === "invalid") warn(`로그인 세션 파일을 읽지 못해 쓰지 않습니다: ${file}. vibe-signoff login으로 다시 저장하세요.`);
+  if (loaded.status !== "ok") return opts;
+  const origin = new URL(flags.live).origin;
+  if (loaded.session.origin !== origin) {
+    warn(`저장한 로그인 세션은 ${loaded.session.origin} 용이라 ${origin} 검사에는 쓰지 않습니다.`);
+    return opts;
+  }
+  return { ...opts, storageState: loaded.session.state, sessionCreatedAt: loaded.session.created_at };
+}
+
+// login: 보이는 브라우저에서 사람이 직접 로그인 → Enter → 세션(쿠키·저장소)만 사용자 홈에 저장. 비밀번호는 보지 않는다.
+async function runLogin(dirArg: string | undefined, flags: { live: string; browser?: BrowserName }): Promise<number> {
+  if (!/^https?:\/\//i.test(flags.live)) throw new UserError(`--live 주소는 http:// 또는 https://로 시작해야 합니다: ${flags.live}`);
+  const root = projectRoot(dirArg);
+  const tools = await loadLiveTools();
+  const browser = await launchBrowser(tools, flags.browser, false);
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(flags.live).catch(() => undefined);
+    process.stdout.write(
+      [
+        "열린 브라우저 창에서 직접 로그인하세요. 이 도구는 비밀번호를 보지 않고, 로그인한 뒤의 세션(쿠키)만 저장합니다.",
+        "실제 사용자 데이터가 바뀌지 않도록 테스트 계정·스테이징 환경을 권장합니다.",
+        "",
+      ].join("\n"),
+    );
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    await rl.question("로그인을 마쳤으면 Enter를 누르세요: ");
+    rl.close();
+    const state = (await context.storageState()) as StorageState;
+    const file = sessionFile(root);
+    saveSession(file, new URL(flags.live).origin, state);
+    process.stdout.write(
+      `세션을 저장했습니다: ${file}\n이제 vibe-signoff scan --live ${flags.live} 가 이 세션으로 로그인 뒤 화면까지 검사합니다 (${SESSION_MAX_DAYS}일 동안, 끄려면 --no-session).\n이 파일은 비밀값입니다. 다른 사람과 공유하지 마세요.\n`,
+    );
+    return 0;
   } finally {
     await browser.close();
   }
@@ -88,7 +139,7 @@ async function runScan(dirArg: string | undefined, flags: ScanFlags): Promise<nu
   // 설정 파일 pages + 정적 분석으로 찾은 해시 라우트(버튼으로만 바뀌는 화면 포함)를 직접 방문한다
   const { visit = [], ...kindPages } = config.pages ?? {};
   const extra = flags.live ? [...Object.values(kindPages).filter((v): v is string => Boolean(v)), ...visit, ...hashRoutes(collectFiles(root))] : [];
-  const live = flags.live ? await renderLive(flags.live, extra, flags.browser) : undefined;
+  const live = flags.live ? await renderLive(flags.live, extra, flags.browser, crawlOptions(root, flags, (m) => early.push(m))) : undefined;
   const { report, warnings } = scan(root, config, { network: flags.network, region: flags.region ?? config.region ?? "kr" }, undefined, { live, audit });
 
   for (const w of [...early, ...warnings]) process.stderr.write(`경고: ${w}\n`);
@@ -235,6 +286,7 @@ configure(
     .argument("[dir]", "검사할 폴더 (기본: 현재 폴더)")
     .option("--live <url>", "렌더링 검사할 URL (실행 중인 개발 서버 주소)")
     .addOption(new Option("--browser <name>", "렌더링에 쓸 브라우저 (기본: chrome → msedge → chromium 순서로 찾음)").choices(BROWSER_ORDER))
+    .option("--no-session", "저장한 로그인 세션(vibe-signoff login)을 쓰지 않습니다")
     .option("--no-network", "OSV 조회 등 외부 요청을 끕니다")
     .option("--ai", "LLM 의미 검사를 켭니다 (아직 지원하지 않음)")
     .addOption(new Option("--region <region>", "지역 기준").choices(["kr", "global"]))
@@ -243,6 +295,18 @@ configure(
     .option("--config <file>", "설정 파일 (기본: <dir>/signoff.config.json)")
     .action(async (dir: string | undefined, flags: ScanFlags) => {
       process.exitCode = await runScan(dir, flags);
+    }),
+);
+
+configure(
+  cli
+    .command("login")
+    .description("브라우저에서 직접 로그인해 세션을 저장합니다 (scan --live가 로그인 뒤 화면까지 검사)")
+    .argument("[dir]", "프로젝트 폴더 (기본: 현재 폴더, 세션은 사용자 홈에 저장)")
+    .requiredOption("--live <url>", "로그인할 서비스 주소")
+    .addOption(new Option("--browser <name>", "사용할 브라우저").choices(BROWSER_ORDER))
+    .action(async (dir: string | undefined, flags: { live: string; browser?: BrowserName }) => {
+      process.exitCode = await runLogin(dir, flags);
     }),
 );
 

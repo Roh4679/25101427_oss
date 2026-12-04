@@ -10,6 +10,10 @@
     # git에 올라간 .env, 또는 .gitignore가 무시하지 않는 .env (facts.md 6장 git 추적 규칙)
     - falsy: env_files_exposed
       show: ["{reason}"]
+    # 로그인 세션 파일(Playwright storageState 등): 쿠키로 그 계정에 바로 들어갈 수 있다
+    - falsy: session_files_exposed
+      show: ["{reason}"]
+      message: 로그인 세션 파일(쿠키가 든 JSON)이 git에 올라가 있거나 .gitignore에 없습니다. 이 파일만 있으면 그 계정으로 로그인한 상태가 됩니다.
     # 소스에 직접 쓴 키, 클라이언트로 나가는 변수(NEXT_PUBLIC_·VITE_)의 비밀값. 위치 옆에 변수 이름과 마스킹한 값
     - none: { fact: secrets_exposed, field: via, in: [hardcoded, public_env] }
       show: ["{name}={masked}", "{masked}"]
@@ -21,6 +25,7 @@
   fix: >-
     키를 즉시 폐기하고 새로 발급하세요. 비밀값은 서버 전용 환경 변수(NEXT_PUBLIC_·VITE_ 접두사 없이)에 두고,
     .env는 .gitignore에 넣으세요. 이미 git에 올라갔다면 git rm --cached .env 후 커밋하고, 히스토리에서도 지우세요.
+    로그인 세션 파일은 .gitignore에 넣고, 그 계정에서 로그아웃(모든 기기)해 세션을 무효로 만드세요.
 
 - id: security/db-access
   category: security

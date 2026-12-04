@@ -101,6 +101,16 @@ describe("secrets (T64~T71)", () => {
     expect(detect([file("src/a.ts", `// ${KEY}`)]).secrets_exposed).toEqual([]);
     expect(mask("abcdefgh")).toBe("abcd****");
   });
+
+  it("로그인 세션 파일(Playwright storageState 모양: cookies·origins)이 추적되거나 무시되지 않음 → session_files_exposed", () => {
+    const state = file("playwright/.auth/user.json", '{ "cookies": [{ "name": "sid" }], "origins": [] }');
+    const ignoredState = file("auth.json", '{"cookies":[],"origins":[]}');
+    const other = file("package.json", '{ "name": "x", "cookies": [] }');
+    expect(detect([state, ignoredState, other], ["playwright/.auth/user.json"], ["auth.json"]).session_files_exposed).toEqual([
+      { reason: "tracked", file: "playwright/.auth/user.json", line: 1 },
+    ]);
+    expect(detect([file("s.json", '{"cookies":[],"origins":[]}')], [], []).session_files_exposed).toEqual([{ reason: "not_ignored", file: "s.json", line: 1 }]);
+  });
 });
 
 describe("database (T80~T89)", () => {

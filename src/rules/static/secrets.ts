@@ -81,7 +81,14 @@ export function secretsDetector(git: { tracked?: string[]; ignored: (path: strin
           .filter((v) => envNameIn(v.name, names.restricted))
           .map((v) => ({ name: v.name, file: f.path, line: v.line })),
       );
+      // 로그인 세션 파일 (Playwright storageState 모양: cookies·origins 배열). 쿠키가 들어 있어 비밀값과 같다
+      const session_files_exposed = ctx.files
+        .filter((f) => f.path.endsWith(".json") && /"cookies"\s*:\s*\[/.test(f.content ?? "") && /"origins"\s*:\s*\[/.test(f.content ?? ""))
+        .flatMap((f) =>
+          tracked?.has(f.path) ? [{ reason: "tracked", file: f.path, line: 1 }] : !git.ignored(f.path) ? [{ reason: "not_ignored", file: f.path, line: 1 }] : [],
+        );
       return [
+        { key: "session_files_exposed", value: session_files_exposed },
         { key: "public_keys_needing_restriction", value: public_keys_needing_restriction },
         { key: "env_files", value: env_files },
         { key: "env_files_exposed", value: env_files_exposed },
