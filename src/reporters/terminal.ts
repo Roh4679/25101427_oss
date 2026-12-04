@@ -102,6 +102,7 @@ export function renderTerminal(report: Report, width?: number): string {
     for (const a of adv) byPage.set(a.url, [...(byPage.get(a.url) ?? []), `${a.rule} ${a.count}개${a.targets.length > 0 ? `: ${a.targets.join(", ")}` : ""}`]);
     for (const [url, items] of byPage) lines.push(`  - ${url} ${items.join("; ")}`);
   }
+  for (const n of report.notes ?? []) lines.push("", `  안내: ${n}`);
   if (report.options.livePages !== undefined) lines.push("", `  --live: 같은 origin 페이지 ${report.options.livePages}개를 방문했습니다 (최대 20개).`);
   if (report.options.osv) lines.push("", `  OSV에 패키지 이름·버전 ${report.options.osv.queried}개를 조회했습니다 (사용자 코드는 보내지 않았습니다).`);
   const unverifiedIds = report.knowledge.unverified;

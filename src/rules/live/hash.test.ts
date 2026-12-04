@@ -7,6 +7,9 @@ import { startStatic, type TestSite } from "../../../test/live-site/server.js";
 import { type Browser, launchBrowser, loadLiveTools, type LiveTools } from "./browser.js";
 import { crawl, sameOriginUrl, type LiveResult } from "./crawl.js";
 import { classifyAxe, liveFacts } from "./facts.js";
+import { parseConfig } from "../../config.js";
+import { scan } from "../../scan.js";
+import { configRoutes } from "../../scanner/routes/index.js";
 
 // 재현 (trip_help_web, 2026-11-29): react-router 없이 해시 라우팅, 버튼으로만 화면을 바꾼다 → 방문 페이지 1개
 const FIXTURE = join(import.meta.dirname, "../../../fixtures/intentional/hash-router-app");
@@ -32,6 +35,31 @@ describe("해시 라우트", () => {
   });
   it("정적 분석: 코드의 해시 라우트 문자열('#/...', location.hash 비교)", () => {
     expect(hashRoutes(collectFiles(FIXTURE))).toEqual(["/#/rates", "/#/about"]);
+  });
+});
+
+describe("코드에서 조합한 해시 주소(`#/${name}`) — 버튼은 누르지 않는다", () => {
+  const page = (url: string) => ({ url, finalUrl: url, status: 200, title: "", text: "본문", hasPassword: false, axe: [], contrast: [], forms: { total: 0, missing: 0 } });
+  const NOTE = "signoff.config.json의 pages.visit에 해시 주소를 직접 적으세요";
+
+  it("--live로 1페이지만 방문했는데 해시 라우팅 흔적이 있으면 리포트에 안내", () => {
+    const { report } = scan(FIXTURE, {}, { network: false, region: "kr" }, undefined, { live: { startUrl: "http://a.test/", pages: [page("http://a.test/")], firstCookies: [] } });
+    expect(report.notes?.join()).toContain(NOTE);
+  });
+  it("여러 화면을 방문했거나 해시 흔적이 없으면 안내하지 않는다", () => {
+    const two = { startUrl: "http://a.test/", pages: [page("http://a.test/"), page("http://a.test/#/rates")], firstCookies: [] };
+    expect(scan(FIXTURE, {}, { network: false, region: "kr" }, undefined, { live: two }).report.notes).toBeUndefined();
+    const clean = join(import.meta.dirname, "../../../fixtures/intentional/clean-app");
+    const one = { startUrl: "http://a.test/", pages: [page("http://a.test/")], firstCookies: [] };
+    expect(scan(clean, {}, { network: false, region: "kr" }, undefined, { live: one }).report.notes).toBeUndefined();
+  });
+  it("설정 pages.visit에 해시 주소를 적을 수 있고, 판정용 페이지 종류로는 쓰지 않는다", () => {
+    const cfg = parseConfig({ pages: { visit: ["/#/plan", "#/rates"], terms: "/terms" } });
+    expect(cfg.pages?.visit).toEqual(["/#/plan", "#/rates"]);
+    expect(configRoutes(cfg.pages).map((r) => r.kind)).toEqual(["terms"]);
+    // 상대 해시("#/rates")도 시작 주소 기준 다른 화면으로 연다
+    expect(sameOriginUrl("#/rates", "http://a.test/", "http://a.test")).toBe("http://a.test/#/rates");
+    expect(() => parseConfig({ pages: { visit: [] } })).toThrow();
   });
 });
 

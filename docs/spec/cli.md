@@ -48,7 +48,8 @@ zod로 검증한다. 모르는 키는 오류(종료 코드 2).
   "pages": {                      // 페이지 직접 지정 (가장 우선)
     "privacyPolicy": "https://example.notion.site/privacy",
     "terms": "/terms",
-    "refundPolicy": "/refund"
+    "refundPolicy": "/refund",
+    "visit": ["/#/plan", "/#/rates"]   // --live에서 추가로 방문할 같은 origin 주소 (판정용 페이지 종류는 아님)
   },
   "confirmations": {              // 반자동 항목을 사람이 확인한 결과
     "privacy/minimal-collection": "pass"
@@ -57,7 +58,8 @@ zod로 검증한다. 모르는 키는 오류(종료 코드 2).
 }
 ```
 
-- `pages` 값은 `PageRoute { source: "config", kind }`로 들어간다 (`privacyPolicy` → `privacy`, `terms` → `terms`, `refundPolicy` → `refund`). **정적 흔적(`trace`) 판정보다 우선해 통과한다.** `--live`에서는 같은 origin 주소만 열고 응답으로 판정한다: 200 + 본문에 흔적 있음 통과, 200 + 흔적 없음 확인 필요(SPA 대비), 404·410 확실한 실패, 401·403·로그인 리다이렉트·5xx 확인 필요. 외부 URL은 열지 않고 통과하되 "설정으로 지정됨(미검증)"으로 표시한다 (`evidence-dsl.md` 3.5).
+- `pages.visit`: `--live`에서 추가로 방문할 주소 목록. 코드에서 조합하는 해시 주소(`` `#/${name}` ``)처럼 정적 분석으로 못 찾는 화면을 직접 적는다. 같은 origin만 열고, 해시 라우트(`#/…`)는 다른 화면으로 본다. `--live`로 1페이지만 방문했는데 해시 라우팅 흔적이 있으면 리포트에 이 설정을 안내한다.
+- `pages` 값(`visit` 제외)은 `PageRoute { source: "config", kind }`로 들어간다 (`privacyPolicy` → `privacy`, `terms` → `terms`, `refundPolicy` → `refund`). **정적 흔적(`trace`) 판정보다 우선해 통과한다.** `--live`에서는 같은 origin 주소만 열고 응답으로 판정한다: 200 + 본문에 흔적 있음 통과, 200 + 흔적 없음 확인 필요(SPA 대비), 404·410 확실한 실패, 401·403·로그인 리다이렉트·5xx 확인 필요. 외부 URL은 열지 않고 통과하되 "설정으로 지정됨(미검증)"으로 표시한다 (`evidence-dsl.md` 3.5).
 - `confirmations`는 `check: semi`이거나 치명(critical) 등급인 의무, 또는 `confirmable: true`인 의무에만 쓸 수 있다. 그 외 의무에 쓰면 경고만 하고 무시한다. `fail`이면 차단, `pass`면 통과로 확정된다. 상위 의무가 `pass`가 아니어서 `na`가 된 하위 의무(`depends_on`)의 값은 무시한다 ([docs/scoring.md](../scoring.md) 3장).
 
 렌더링 검사 하나(axe, 키보드)가 실패해도 그 의무만 확인 필요로 두고 경고를 남긴 뒤 나머지 결과를 그대로 낸다. 종료 코드 2는 검사 자체를 할 수 없을 때만이다 (폴더 없음, 설정·지식 베이스 오류, 패키지·브라우저 없음, `--live` 시작 주소를 열 수 없음).

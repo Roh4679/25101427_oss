@@ -134,6 +134,14 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   const advisories = ((factMap.get("axe_violations") as { id: string; nodes: number; targets: string[]; url: string; level?: string }[] | undefined) ?? [])
     .filter((v) => v.level === "best-practice")
     .map((v) => ({ rule: v.id, count: v.nodes, targets: v.targets, url: v.url }));
+  // --live로 1페이지만 방문했는데 해시 라우팅 흔적이 있으면: 코드에서 조합한 해시 주소(`#/${name}`)는 정적으로 못 찾는다
+  const notes: string[] = [];
+  const allCode = files.filter((f) => /\.(?:[cm]?[jt]sx?|vue|svelte|html?)$/.test(f.path) && f.content !== undefined);
+  const usesHash = allCode.some((f) => /location\.hash|["'`]#!?\//.test(f.content!));
+  if (live && live.pages.length === 1 && usesHash)
+    notes.push(
+      '해시 라우팅(#/)을 쓰는 것 같은데 화면을 1개만 방문했습니다. 다른 화면을 찾지 못했다면 signoff.config.json의 pages.visit에 해시 주소를 직접 적으세요 (예: "pages": { "visit": ["/#/plan", "/#/rates"] }).',
+    );
   // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
   const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));
   const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
@@ -156,6 +164,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     ...(unsupported.length > 0 ? { unsupported } : {}),
     ...(checklist ? { checklist } : {}),
     ...(advisories.length > 0 ? { advisories } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
     results,
     knowledge: { unverified: unverifiedArticles(results) },
     disclaimer: DISCLAIMER,

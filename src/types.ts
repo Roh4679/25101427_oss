@@ -107,7 +107,8 @@ export interface Report {
   results: Result[];
   unsupported?: { name: string; kind: string }[]; // 지원 범위 밖 유형 (있으면 판정은 참고용)
   checklist?: ChecklistAnswer[]; // 수동 체크리스트 답 (signoff.checklist.json, 점수 제외)
-  advisories?: { rule: string; count: number; targets: string[]; url: string }[]; // 참고(모범 사례): 판정에 넣지 않는 axe 규칙
+  advisories?: { rule: string; count: number; targets: string[]; url: string }[];
+  notes?: string[]; // 검사 범위 안내 (판정과 무관) // 참고(모범 사례): 판정에 넣지 않는 axe 규칙
   knowledge: { unverified: string[] }; // 적용된 의무 중 조문 미확인 id
   disclaimer: string;
 }

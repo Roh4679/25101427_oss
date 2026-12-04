@@ -14,7 +14,9 @@ const isExternal = (href: string) => /^https?:\/\//i.test(href);
 const samePath = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
 export function configRoutes(pages: Config["pages"]): PageRoute[] {
-  return Object.entries(pages ?? {}).map(([key, value]) => ({
+  // visit은 방문 목록일 뿐 판정용 페이지 종류가 아니다
+  const kinds = Object.entries(pages ?? {}).filter((e): e is [string, string] => e[0] !== "visit" && typeof e[1] === "string");
+  return kinds.map(([key, value]) => ({
     path: value!,
     source: "config" as const,
     kind: KIND_OF[key],

@@ -76,6 +76,7 @@ npm run dev -- scan C:\path\to\my-app --live http://localhost:5173
 - 셋 다 없으면 `npx playwright install chromium`을 실행하세요.
 - 같은 주소(origin)의 페이지만, 최대 20개까지 GET으로 열기만 합니다. 폼 제출이나 로그인 시도는 하지 않습니다.
 - 결과에 `--live: 같은 origin 페이지 N개를 방문했습니다`가 나옵니다. 1개뿐이면 화면에 `<a href>`(react-router `<Link>` 포함) 링크가 없는 것입니다.
+- **알려진 한계**: 해시 라우팅 앱에서 화면 주소를 코드로 조합하면(`` location.hash = `#/${name}` ``) 정적 분석으로 찾지 못합니다. 안전을 위해 `--live`는 버튼을 누르지 않고 링크·주소만 엽니다. 이때는 `signoff.config.json`에 방문할 주소를 직접 적으세요: `{ "pages": { "visit": ["/#/plan", "/#/rates"] } }`
 - 해외 이용자가 있으면 `--region global` (동의 전 추적 쿠키를 실패로 봅니다. 기본 `kr`은 확인 필요).
 
 ## 5. 빌드 결과물로 실행

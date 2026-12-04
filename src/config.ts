@@ -15,6 +15,8 @@ export const configSchema = z
         privacyPolicy: z.string().min(1),
         terms: z.string().min(1),
         refundPolicy: z.string().min(1),
+        // --live에서 추가로 방문할 같은 origin 주소 (코드에서 조합하는 해시 화면 "#/plan" 등)
+        visit: z.array(z.string().min(1)).min(1),
       })
       .partial()
       .strict()

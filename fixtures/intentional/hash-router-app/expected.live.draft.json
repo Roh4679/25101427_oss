@@ -1,0 +1,48 @@
+{
+  "fixture": "hash-router-app",
+  "options": {
+    "mode": "live",
+    "network": false,
+    "region": "kr"
+  },
+  "live_pages": [
+    "/",
+    "/#/rates",
+    "/#/about"
+  ],
+  "results": {
+    "accessibility/img-alt": "na",
+    "accessibility/color-contrast": "fail",
+    "accessibility/keyboard-form": "pass",
+    "accessibility/axe-summary": "pass",
+    "advertising/unsupported-claims": "pass",
+    "advertising/fake-reviews": "na",
+    "commerce/business-info": "na",
+    "commerce/refund-policy": "na",
+    "commerce/terms-display": "na",
+    "privacy/policy-page": "na",
+    "privacy/policy-contents": "na",
+    "privacy/overseas-transfer": "na",
+    "privacy/analytics-disclosure": "na",
+    "privacy/embed-disclosure": "na",
+    "privacy/consent-checkbox": "na",
+    "privacy/cookie-consent": "na",
+    "privacy/cookie-before-consent": "na",
+    "privacy/minimal-collection": "na",
+    "security/secret-exposure": "pass",
+    "security/db-access": "na",
+    "security/dangerous-patterns": "pass",
+    "security/rls-open-write": "na",
+    "security/dependencies": "na",
+    "ux/terms-page": "pass",
+    "ux/button-labels": "pass"
+  },
+  "locations": {
+    "accessibility/color-contrast": [
+      "/#/rates"
+    ]
+  },
+  "verdict": "ready",
+  "blockers": [],
+  "score": 90
+}
