@@ -18,6 +18,7 @@ const caseSchema = z
     files: z.record(z.string(), z.string()),
     expect: STATUS,
     open: z.literal(true).optional(),
+    fixed: z.string().min(1).optional(), // 고친 단계
   })
   .strict();
 

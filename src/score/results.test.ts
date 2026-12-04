@@ -78,8 +78,11 @@ describe("확실성 — 환불 정책 (T1~T8, T43, T44, T53)", () => {
 
 describe("확실성 — 사업자 정보 (T9~T13)", () => {
   const biz = (...t: string[]) => run({ ...PAY, all_text: text(...t) }).byId["commerce/business-info"]!;
-  it("T9 4항목 모두 없음 → fail", () => expect(biz().status).toBe("fail"));
-  it("T10 '상호', '대표'만 → fail (흔적 없음)", () => expect(biz("상호: 바이브", "대표: 홍길동").status).toBe("fail"));
+  // T183 키워드만 맞은 증거는 확인 필요까지만 (사용자 결정 2026-12-05): 흔적이 없어도 차단하지 않는다
+  it("T9 4항목 모두 없음 → needs_review (키워드 증거 상한, 차단 없음)", () =>
+    expect(biz()).toMatchObject({ status: "needs_review", score: 0.5, mitigated: true }));
+  it("T10 '상호', '대표'만 → needs_review (흔적 없음이어도 키워드뿐)", () =>
+    expect(biz("상호: 바이브", "대표: 홍길동")).toMatchObject({ status: "needs_review", mitigated: true }));
   it("T11 '사업자등록번호'만 → needs_review 0.5 (0.25가 아님)", () => {
     expect(biz("사업자등록번호")).toMatchObject({ status: "needs_review", score: 0.5 });
   });

@@ -30,7 +30,11 @@ interface Step {
   pages: PageRoute[]; // 증거가 맞춘 페이지 (확실성 판정, configPage)
   certain?: boolean; // 설정 페이지의 --live 응답이 확실성을 정한 경우 (evidence-dsl.md 3.5)
   verified?: boolean; // 설정 페이지를 --live로 열어 확인함
+  weak?: true; // 키워드만 맞은 증거 (text_contains·text_absent·page_text_contains). 실패가 이것뿐이면 확실하지 않다 (T183)
 }
+
+// 키워드 증거: 글자가 있다/없다만 본다. 확인 필요까지만 (사용자 결정 2026-12-05, evidence-dsl.md 3.2)
+const KEYWORD_EVIDENCE = ["text_contains", "text_absent", "page_text_contains"] as const;
 
 // 참 판정: 없음·false·빈 배열·빈 문자열·0 → 거짓
 export function isTruthy(v: unknown): boolean {
@@ -223,7 +227,10 @@ function combine(list: Step[]): Step {
   const fails = list.filter((r) => r.outcome === "fail");
   const firm = fails.filter((r) => r.certain !== false);
   const pool = firm.length > 0 ? firm : fails.length > 0 ? fails : list;
-  const certain = pool.some((r) => r.certain === true) ? true : pool.find((r) => r.certain !== undefined)?.certain;
+  // 실패가 키워드 증거뿐이면 확실하지 않다: 확인 필요까지만, 차단하지 않는다 (T183)
+  const hard = list.filter((r) => r.outcome === "fail" || r.outcome === "partial");
+  const keywordOnly = hard.length > 0 && hard.every((r) => r.weak);
+  const certain = keywordOnly ? false : pool.some((r) => r.certain === true) ? true : pool.find((r) => r.certain !== undefined)?.certain;
   const flags = { certain, verified: list.some((r) => r.verified) };
   const r = combineOutcome(list);
   return { ...r, ...(flags.certain !== undefined ? { certain: flags.certain } : {}), ...(flags.verified ? { verified: true } : {}) };
@@ -338,7 +345,9 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
   const steps = o.evidence
     .map((e) => {
       const s = evalEvidence({ o, facts, mode, finding }, e);
-      return e.review && s !== "skip" && s.outcome === "fail" ? { ...s, outcome: "unknown" as const, certain: false } : s;
+      if (s === "skip" || s.outcome === "pass" || s.outcome === "unknown") return s;
+      if (e.review && s.outcome === "fail") return { ...s, outcome: "unknown" as const, certain: false };
+      return KEYWORD_EVIDENCE.some((k) => k in e) ? { ...s, weak: true as const } : s;
     })
     .filter((x): x is Step => x !== "skip");
   const r = combine(steps);

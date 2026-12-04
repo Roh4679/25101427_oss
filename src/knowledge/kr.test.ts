@@ -170,6 +170,12 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(r.findings[0]!.message).toContain("허용 도메인(HTTP 리퍼러)");
   });
 
+  it("T184 치명 등급인데 실패 근거가 키워드 증거뿐인 의무 → 차단할 수 없다 (목록이 바뀌면 사용자에게 알린다)", () => {
+    const KEYWORD = ["text_contains", "text_absent", "page_text_contains"];
+    const critical = KB.obligations.filter((o) => o.factors.L * o.factors.I * o.factors.P >= 18);
+    expect(critical.filter((o) => o.evidence.every((e) => KEYWORD.some((k) => k in e) || "review_if" in e)).map((o) => o.id)).toEqual(["commerce/business-info"]);
+  });
+
   it("T166 확실한 실패와 확인 필요가 함께 있으면 확실한 실패가 이긴다 (combine 버그 재현, 2026-12-05)", () => {
     const tracked = { env_files_exposed: [{ reason: "tracked", file: ".env", line: 1 }] };
     const maps = { public_keys_needing_restriction: [{ name: "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", file: ".env", line: 2 }] };
@@ -361,11 +367,11 @@ describe("knowledge/kr 항목별 통과·실패", () => {
       expect(status({ ...PAY, all_text: text("이용약관에 동의합니다") })["commerce/terms-display"]).toMatchObject({ status: "needs_review", mitigated: true });
       expect(status({})["commerce/terms-display"]!.status).toBe("na");
     });
-    it("commerce/business-info: 4개 → 통과 / 3개(흔적 있음) → 확인 필요 / 흔적 없음 → 실패", () => {
+    it("commerce/business-info: 4개 → 통과 / 3개(흔적 있음) → 확인 필요 / 흔적 없음 → 확인 필요 (키워드 증거 상한, T183)", () => {
       const four = text("상호: 리셀마켓", "대표자: 홍길동", "사업자등록번호: 123-45-67890", "통신판매업 신고번호: 2026-서울-0000");
       expect(status({ ...PAY, all_text: four })["commerce/business-info"]!.status).toBe("pass");
       expect(status({ ...PAY, all_text: four.slice(0, 3) })["commerce/business-info"]).toMatchObject({ status: "needs_review", score: 0.5 });
-      expect(status({ ...PAY, all_text: text("상호: 리셀마켓") })["commerce/business-info"]!.status).toBe("fail");
+      expect(status({ ...PAY, all_text: text("상호: 리셀마켓") })["commerce/business-info"]).toMatchObject({ status: "needs_review", mitigated: true });
     });
     it("commerce/refund-policy: 페이지 본문에 청약철회 → 통과 / 컴포넌트에만 → 확인 필요", () => {
       expect(status({ ...PAY, pages: [{ path: "/checkout", source: "code-route", text: "7일 이내 청약철회" }] })["commerce/refund-policy"]!.status).toBe("pass");
