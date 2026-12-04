@@ -2,7 +2,7 @@
 // facts.test.ts가 facts.md와 같은지 확인한다.
 export const FACT_KEYS = new Set([
   // 1. 프로젝트
-  "scan_mode", "region", "framework", "dependencies",
+  "scan_mode", "region", "framework", "apps", "dependencies",
   "uses_supabase", "uses_firebase", "uses_openai", "uses_anthropic", "uses_vercel",
   "overseas_services", "payment_sdks", "unsupported_platforms", "dependency_audit",
   // 2. 페이지

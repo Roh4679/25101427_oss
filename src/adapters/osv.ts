@@ -51,6 +51,18 @@ function resolveChild(parent: string, child: string, keys: Set<string>): string 
   }
 }
 
+// 여러 lock 파일의 패키지를 합친다: 같은 이름@버전은 한 번만, 어느 하나라도 배포용(prod)이면 배포용
+export function mergePackages(list: PackageRef[]): PackageRef[] {
+  const byId = new Map<string, PackageRef>();
+  for (const p of list) {
+    const id = `${p.name}@${p.version}`;
+    const prev = byId.get(id);
+    if (!prev) byId.set(id, p);
+    else if (prev.scope === "dev" && p.scope !== "dev") byId.set(id, p);
+  }
+  return [...byId.values()];
+}
+
 // package-lock.json(v2·v3)에서 npm 공개 레지스트리 패키지만 (file:, git:, workspace, 사내 레지스트리 제외)
 export function lockPackages(files: SourceFile[]): PackageRef[] | undefined {
   const content = files.find((f) => f.path === "package-lock.json")?.content;

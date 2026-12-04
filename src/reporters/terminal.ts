@@ -1,5 +1,5 @@
 import type { Category, Finding, Report, Result } from "../types.js";
-import { CATEGORY_LABEL, GRADE_LABEL, groupedLocations, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
+import { appsLine, CATEGORY_LABEL, GRADE_LABEL, groupedLocations, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 import { wrapText } from "./wrap.js";
 
 // 한국어 표시 이름은 format.ts에 모아 둔다 (report-schema.md 2장, 배치: 6장)
@@ -50,7 +50,10 @@ export function renderTerminal(report: Report, width?: number): string {
   const unsupported = report.unsupported ?? [];
   const lines = [
     `vibe-signoff ${report.tool.version} 검사 결과 — ${report.project.name} (${report.project.framework})`,
+    ...(appsLine(report) ? [`  ${appsLine(report)}`] : []),
     "",
+    // 맨 위 경고 (앱 여러 개를 합친 판정, 내부용 설정 등)
+    ...(report.banners ?? []).flatMap((b) => [`  ⚠️ ${b}`, ""]),
     ...(unsupported.length > 0
       ? [
           `  ⚠️ 지원 범위 밖: ${[...new Set(unsupported.map((u) => u.kind))].join(", ")} (${unsupported.map((u) => u.name).join(", ")})`,

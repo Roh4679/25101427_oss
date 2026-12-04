@@ -1,5 +1,5 @@
 import type { Category, Report } from "../types.js";
-import { CATEGORY_LABEL, factorsOf, GRADE_LABEL, locationsOf, openResults, principleOf, searchedOf, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
+import { appsLine, CATEGORY_LABEL, factorsOf, GRADE_LABEL, locationsOf, openResults, principleOf, searchedOf, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 
 // HTML 리포트 (--format html). 파일 하나로 열 수 있게 스타일을 넣는다. 외부 리소스·스크립트는 없다.
 // 사용자 코드에서 온 값(문구, 위치, 텍스트)이 들어가므로 모든 값은 이스케이프한다.
@@ -47,9 +47,11 @@ h1{font-size:1.5rem}.score{font-size:1.25rem;font-weight:700}table{border-collap
 </head>
 <body>
 <h1>vibe-signoff 검사 결과 — ${esc(report.project.name)}</h1>
+${(report.banners ?? []).map((b) => `<p class="warn">⚠️ ${esc(b)}</p>`).join("")}
 ${warn}
 <p class="score">${reference ? `참고 점수 ${score.total} / 100 (신뢰 낮음)` : `종합 점수 ${score.total} / 100`} — ${esc(VERDICT_LABEL[score.verdict])}</p>
 <p>프레임워크: ${esc(report.project.framework)} · 모드: ${esc(report.options.mode)}${report.options.livePages !== undefined ? ` (방문한 페이지 ${report.options.livePages}개)` : ""}</p>
+${appsLine(report) ? `<p>${esc(appsLine(report)!)}</p>` : ""}
 <table>${rows}</table>
 ${items}
 ${(report.advisories ?? []).length > 0 ? `<h2>참고 (모범 사례, 판정에 반영하지 않음)</h2><ul>${report.advisories!.map((a) => `<li>${esc(a.url)} — <code>${esc(a.rule)}</code> ${a.count}개${a.targets.length > 0 ? `: ${esc(a.targets.join(", "))}` : ""}</li>`).join("")}</ul>` : ""}

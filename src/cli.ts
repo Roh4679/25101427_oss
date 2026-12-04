@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+import { findApps, lockFilesFor } from "./scanner/apps.js";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Command, CommanderError, Help, Option } from "commander";
-import { lockPackages, queryOsv, type AuditResult } from "./adapters/osv.js";
+import { lockPackages, mergePackages, queryOsv, type AuditResult } from "./adapters/osv.js";
 import { CHECKLIST_FILE, provided, type ChecklistFile } from "./checklist/index.js";
 import { loadConfig, UserError } from "./config.js";
 import { renderExplain, renderStale } from "./reporters/explain.js";
@@ -109,9 +110,12 @@ async function runLogin(dirArg: string | undefined, flags: { live: string; brows
 }
 
 // OSV: package-lock.json의 공개 레지스트리 패키지 이름·버전만 보낸다. 실패해도 검사는 계속한다 (N/A + 경고).
+// lock 파일은 앱마다 찾는다 (하위 폴더 앱, apps.ts lockFilesFor). 같은 이름@버전은 한 번만, 어느 앱에서든 배포용이면 배포용
 async function auditDependencies(root: string, warn: (m: string) => void): Promise<AuditResult | undefined> {
-  const packages = lockPackages(collectFiles(root).filter((f) => f.path === "package-lock.json"));
-  if (!packages) {
+  const files = collectFiles(root);
+  const locks = lockFilesFor(findApps(files), files.filter((f) => /(?:^|\/)package-lock\.json$/.test(f.path)).map((f) => f.path));
+  const packages = mergePackages(locks.flatMap((p) => lockPackages([{ path: "package-lock.json", content: files.find((f) => f.path === p)!.content }]) ?? []));
+  if (locks.length === 0) {
     warn("package-lock.json이 없어 의존성 취약점(OSV)을 조회하지 않았습니다.");
     return undefined;
   }

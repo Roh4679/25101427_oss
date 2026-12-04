@@ -1,62 +1,37 @@
-import { z } from "zod";
 import type { Detector, Fact, ScanContext, SourceFile } from "../types.js";
+import { type App, appFiles, detectFramework, findApps, parsePackageJson, type PackageJson, screenApps } from "./apps.js";
 
-// 사용자 프로젝트의 package.json. 필요한 필드만 검증하고 나머지는 둔다.
-const packageJsonSchema = z.looseObject({
-  name: z.string().optional(),
-  dependencies: z.record(z.string(), z.string()).optional(),
-  devDependencies: z.record(z.string(), z.string()).optional(),
-});
+export { detectFramework, type PackageJson };
 
-export type PackageJson = z.infer<typeof packageJsonSchema>;
+// 검사 대상 루트의 package.json (리포트의 프로젝트 이름 등). 앱별 package.json은 apps.ts
+export const readPackageJson = (files: SourceFile[]): PackageJson | undefined => parsePackageJson(files.find((f) => f.path === "package.json")?.content);
 
-// 깨진 package.json은 없는 것으로 본다 (사용자 프로젝트 문제이지 실행 오류가 아니다).
-export function readPackageJson(files: SourceFile[]): PackageJson | undefined {
-  const content = files.find((f) => f.path === "package.json")?.content;
-  if (content === undefined) return undefined;
-  try {
-    const parsed = packageJsonSchema.safeParse(JSON.parse(content));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
-}
+// 모든 앱의 의존성 합 (dependencies + devDependencies)
+export const allDeps = (apps: App[]) => [...new Set(apps.flatMap((a) => a.deps))];
 
 export const CODE_FILE = /\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte|html?)$/;
-const NEXT_APP_PAGE = /^(src\/)?app\/(.*\/)?page\.(tsx|jsx|ts|js)$/;
-const NEXT_PAGES = /^(src\/)?pages\/.+\.(tsx|jsx|ts|js)$/;
-const STATIC_HTML = /^(public\/)?[^/]+\.html$/;
-
-type Framework = "next-app" | "next-pages" | "react-router" | "vite" | "static-html" | "unknown";
-
-export function detectFramework(files: SourceFile[], deps: string[]): Framework {
-  const has = (re: RegExp) => files.some((f) => re.test(f.path));
-  const next = deps.includes("next");
-  if (next && has(NEXT_APP_PAGE)) return "next-app";
-  if (next && has(NEXT_PAGES)) return "next-pages";
-  if (deps.includes("react-router") || deps.includes("react-router-dom")) return "react-router";
-  // vite는 보통 devDependencies에 있다 (deps는 dependencies + devDependencies)
-  if (deps.includes("vite")) return "vite";
-  if (has(STATIC_HTML)) return "static-html";
-  return "unknown";
-}
 
 const codeMentions = (files: SourceFile[], host: string) =>
   files.some((f) => CODE_FILE.test(f.path) && f.content?.includes(host) === true);
 
-// facts.md 1장: scan_mode, framework, dependencies, uses_*
+// facts.md 1장: scan_mode, framework, apps, dependencies, uses_*
 export const projectDetector: Detector = {
   id: "project",
   detect(ctx: ScanContext): Fact[] {
-    const pkg = readPackageJson(ctx.files);
-    const deps = [...Object.keys(pkg?.dependencies ?? {}), ...Object.keys(pkg?.devDependencies ?? {})];
+    const apps = findApps(ctx.files);
+    const deps = allDeps(apps);
     const hasDep = (name: string) => deps.includes(name);
     const hasDepPrefix = (prefix: string) => deps.some((d) => d.startsWith(prefix));
-    const hasPath = (test: (p: string) => boolean) => ctx.files.some((f) => test(f.path));
+    // 앱 폴더 기준 경로로도 본다 (web/supabase/, web/vercel.json)
+    const appPaths = apps.flatMap((a) => appFiles(ctx.files, a, apps).map((f) => f.path));
+    const hasPath = (test: (p: string) => boolean) => ctx.files.some((f) => test(f.path)) || appPaths.some(test);
+    // 대표 프레임워크: 첫 화면 앱. 없으면 루트 파일로 (지금과 같다)
+    const framework = screenApps(apps)[0]?.framework ?? detectFramework(ctx.files, deps);
 
     const facts: Record<string, unknown> = {
       scan_mode: ctx.mode,
-      framework: detectFramework(ctx.files, deps),
+      framework,
+      apps: apps.map((a) => ({ dir: a.dir, framework: a.framework })),
       dependencies: deps,
       uses_supabase: hasDepPrefix("@supabase/") || hasPath((p) => p.startsWith("supabase/")),
       uses_firebase: hasDep("firebase") || hasDep("firebase-admin") || hasPath((p) => p === "firebase.json"),

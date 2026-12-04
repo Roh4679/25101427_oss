@@ -1,5 +1,5 @@
 import type { Category, Report } from "../types.js";
-import { CATEGORY_LABEL, factorsOf, GRADE_LABEL, locationsOf, openResults, principleOf, searchedOf, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
+import { appsLine, CATEGORY_LABEL, factorsOf, GRADE_LABEL, locationsOf, openResults, principleOf, searchedOf, STATUS_LABEL, VERDICT_LABEL } from "./format.js";
 
 // Markdown 리포트 (--format markdown). PR 댓글·이슈에 붙여 넣기 좋게.
 
@@ -10,6 +10,8 @@ export function renderMarkdown(report: Report): string {
   const { score } = report;
   const reference = (report.unsupported ?? []).length > 0;
   const out: string[] = [`# vibe-signoff 검사 결과 — ${report.project.name}`, ""];
+  // 맨 위 경고 (앱 여러 개를 합친 판정, 내부용 설정 등)
+  for (const b of report.banners ?? []) out.push(`> ⚠️ ${b}`, "");
   if (reference) {
     const kinds = [...new Set(report.unsupported!.map((u) => u.kind))].join(", ");
     out.push(`> ⚠️ **지원 범위 밖: ${kinds}** (${report.unsupported!.map((u) => u.name).join(", ")}). 웹 기준 검사라 점수와 항목은 참고용이며 판정을 내리지 않습니다.`, "");
@@ -19,6 +21,7 @@ export function renderMarkdown(report: Report): string {
     "",
     `프레임워크: ${report.project.framework} · 모드: ${report.options.mode}${report.options.livePages !== undefined ? ` (방문한 페이지 ${report.options.livePages}개)` : ""}`,
     "",
+    ...(appsLine(report) ? [appsLine(report)!, ""] : []),
     "| 영역 | 점수 |",
     "|---|---|",
     ...(Object.entries(score.categories) as [Category, number | null][]).map(([c, v]) => `| ${CATEGORY_LABEL[c]} | ${v === null ? "해당 없음" : v} |`),

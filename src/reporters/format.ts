@@ -1,4 +1,4 @@
-import type { Category, Finding, Grade, Result, Status, Verdict } from "../types.js";
+import type { Category, Finding, Grade, Report, Result, Status, Verdict } from "../types.js";
 
 // 모든 리포터가 같이 쓰는 표시 이름과 위치 형식 (report-schema.md 2장·5장)
 
@@ -82,4 +82,11 @@ export const isOpen = (r: Result) => r.status !== "pass" && r.status !== "na";
 export function openResults(results: Result[], blockers: string[]): Result[] {
   const open = results.filter(isOpen);
   return [...open.filter((r) => blockers.includes(r.id)), ...open.filter((r) => !blockers.includes(r.id)).sort((a, b) => b.weight - a.weight)];
+}
+
+// 찾은 앱 (하위 폴더 앱이 있을 때만 한 줄, 2026-12-05)
+export function appsLine(report: Report): string | undefined {
+  const apps = report.project.apps ?? [];
+  if (!apps.some((a) => a.dir !== "")) return undefined;
+  return `발견한 앱: ${apps.map((a) => `${a.dir || "."}/ (${a.framework})`).join(", ")}`;
 }

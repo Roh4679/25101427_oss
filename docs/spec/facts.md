@@ -49,8 +49,9 @@ interface PageRoute {
 |---|---|---|---|---|
 | `scan_mode` | `"static" \| "live"` | scanner | `--live` 사용 여부 | 2 |
 | `region` | `"kr" \| "global"` | scanner | `--region` (또는 설정 파일 `region`) 값 | 6 |
-| `framework` | `"next-app" \| "next-pages" \| "react-router" \| "vite" \| "static-html" \| "unknown"` | scanner | 주 라우팅 방식. 우선순위 next-app > next-pages > react-router > vite > static-html. 의존성은 `dependencies`와 `devDependencies`를 모두 본다 (vite는 보통 devDependencies) | 2 |
-| `dependencies` | `string[]` | scanner | package.json의 dependencies + devDependencies 이름 | 2 |
+| `framework` | `"next-app" \| "next-pages" \| "react-router" \| "vite" \| "static-html" \| "unknown"` | scanner | 주 라우팅 방식. 하위 폴더 앱이 있으면 첫 화면 앱(`apps` 중 framework가 unknown이 아닌 첫 앱)의 값 (2026-12-05). 우선순위 next-app > next-pages > react-router > vite > static-html. 의존성은 `dependencies`와 `devDependencies`를 모두 본다 (vite는 보통 devDependencies) | 2 |
+| `apps` | `{ dir: string; framework: string }[]` | scanner (`apps.ts`) | 찾은 앱 폴더 (2026-12-05). `dir`은 저장소 기준(`""` = 검사 대상 루트). 루트(package.json이 있거나 화면이 있을 때) + 하위 폴더 중 화면 프레임워크 의존성(next·react·vite·vue·svelte 등)을 쓰거나 `workspaces`·`pnpm-workspace.yaml`에 적힌 폴더. `node_modules`·`.next`·`dist`·`build` 안은 뺀다. 프레임워크 감지·라우트 해석은 앱 폴더 기준 경로로 하고, 파일 위치는 저장소 기준으로 되돌린다. 루트 앱은 하위 앱 폴더의 파일을 보지 않는다 | 2 |
+| `dependencies` | `string[]` | scanner | 모든 앱 package.json의 dependencies + devDependencies 이름 (합집합, 2026-12-05) | 2 |
 | `uses_supabase` | `boolean` | scanner | `@supabase/*` 의존성 또는 `supabase/` 폴더 | 2 |
 | `uses_firebase` | `boolean` | scanner | `firebase`, `firebase-admin` 의존성 또는 `firebase.json` | 2 |
 | `uses_openai` | `boolean` | scanner | `openai` 의존성 또는 `api.openai.com` 호출 | 2 |

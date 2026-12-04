@@ -1,3 +1,5 @@
+import { findApps } from "../../scanner/apps.js";
+import { allDeps } from "../../scanner/project.js";
 import { isCodeFile, isHtmlFile, lex, lineIndex } from "../../scanner/source.js";
 import type { Detector, Loc, SourceFile } from "../../types.js";
 
@@ -124,8 +126,8 @@ export const databaseDetector: Detector = {
   id: "database",
   detect(ctx) {
     const migrations = ctx.files.filter((f) => isMigration(f.path));
-    const pkg = ctx.files.find((f) => f.path === "package.json")?.content ?? "";
-    const next = /"next"\s*:/.test(pkg);
+    // 하위 폴더 앱 포함 (apps.ts)
+    const next = allDeps(findApps(ctx.files)).includes("next");
     const code = ctx.files.filter((f) => f.content !== undefined && isCodeFile(f.path));
 
     const from_calls: Loc[] = [];

@@ -524,3 +524,11 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 |---|---|---|
 | T203 | `<Input id="email" type="email">`, `<Textarea name="address">`, `<ui.Input name="contact" placeholder="휴대폰 번호">` / `<Input id="password" type="password">`만 / `{...register("email")}`, zod `z.string().email()` | 필드 email·address·phone / 개인정보 폼 아님 / 필드 email·phone, zod 필드 email |
 
+**하위 폴더 앱 (2026-12-05 실사용: Next 앱이 web/ 안에 있어 framework unknown·라우트 0개·OSV 건너뜀)** — 여러 앱은 한 리포트로 합친다 (사용자 결정)
+
+| # | 입력 | 기대 결과 |
+|---|---|---|
+| T204 | `web/package.json`(next) + `web/app/…` / 루트 `workspaces: ["apps/*", "packages/*"]` + `apps/site`·`apps/admin`·`client`·`packages/ui`, `node_modules` 안의 package.json, 화면 의존성 없는 `tools/script` / 루트에도 Next 앱 | 앱 `web` (next-app), `framework` next-app / 루트·apps/admin·apps/site·client·packages/ui (node_modules·tools 제외) / 루트와 web 둘 다, 루트 앱은 web/ 파일을 라우트로 세지 않음 |
+| T205 | `web/app/privacy/page.tsx`, `web/package.json`의 `@supabase/supabase-js`, lock 파일이 `web/`와 루트에 | 페이지 `/privacy`(파일 `web/app/privacy/page.tsx`), Supabase 위치 `web/package.json`, lock 파일 앱 폴더 우선·없으면 위 폴더, 패키지는 이름@버전으로 합침(어느 앱에서든 배포용이면 배포용) |
+| T206 | 앱 하나(web/) / 화면 앱 2개(admin/, web/) / 앱 없음 | `project.apps`, 경고 없음 / 맨 위 경고 "앱 2개를 합쳐서 판정했습니다. 정확한 판정은 앱 폴더를 각각 지정하세요 (admin/, web/)." / framework unknown + 안내 "…하위 폴더에 있다면 그 폴더를 직접 지정해 보세요 (예: vibe-signoff scan web)." |
+

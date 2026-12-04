@@ -1,0 +1,47 @@
+{
+  "fixture": "subfolder-app",
+  "options": {
+    "mode": "static",
+    "network": false,
+    "region": "kr"
+  },
+  "results": {
+    "accessibility/img-alt": "na",
+    "accessibility/color-contrast": "na",
+    "accessibility/keyboard-form": "na",
+    "accessibility/axe-summary": "na",
+    "advertising/unsupported-claims": "pass",
+    "advertising/fake-reviews": "na",
+    "commerce/business-info": "na",
+    "commerce/refund-policy": "na",
+    "commerce/terms-display": "na",
+    "privacy/policy-page": "pass",
+    "privacy/policy-contents": "needs_review",
+    "privacy/overseas-transfer": "needs_review",
+    "privacy/analytics-disclosure": "na",
+    "privacy/embed-disclosure": "na",
+    "privacy/consent-checkbox": "fail",
+    "privacy/cookie-consent": "na",
+    "privacy/cookie-before-consent": "na",
+    "privacy/minimal-collection": "pass",
+    "privacy/account-deletion": "na",
+    "security/secret-exposure": "pass",
+    "security/db-access": "pass",
+    "security/dangerous-patterns": "pass",
+    "security/rls-open-write": "pass",
+    "security/authz-owner-check": "na",
+    "security/authz-login-only": "na",
+    "security/public-storage": "na",
+    "security/privileged-functions": "na",
+    "security/admin-api": "na",
+    "security/idor": "na",
+    "security/dependencies": "na",
+    "ux/terms-page": "pass",
+    "ux/button-labels": "pass"
+  },
+  "verdict": "blocked",
+  "blockers": [
+    "privacy/consent-checkbox"
+  ],
+  "score": 59
+}

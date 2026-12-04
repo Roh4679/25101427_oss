@@ -168,6 +168,14 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
     const by = (v: string) => ignoredKeys.filter((k) => k.via === v).length;
     notes.push(`키 탐지 예외 처리 ${ignoredKeys.length}건 (주석 ${by("comment")}건, 설정 ${by("config")}건). 예외가 맞는지 함께 검토하세요.`);
   }
+  // 하위 폴더 앱 (apps.ts): 화면 앱이 여러 개면 합쳐서 판정했다고 맨 위에 경고, 하나도 없으면 하위 폴더 지정 안내
+  const apps = (factMap.get("apps") as { dir: string; framework: string }[] | undefined) ?? [];
+  const screens = apps.filter((a) => a.framework !== "unknown");
+  const banners: string[] = [];
+  if (screens.length >= 2)
+    banners.push(`앱 ${screens.length}개를 합쳐서 판정했습니다. 정확한 판정은 앱 폴더를 각각 지정하세요 (${screens.map((a) => `${a.dir || "."}/`).join(", ")}).`);
+  if (screens.length === 0 && String(factMap.get("framework") ?? "unknown") === "unknown" && !((factMap.get("unsupported_platforms") as unknown[] | undefined) ?? []).length)
+    notes.push("앱(package.json이 있는 화면 프레임워크)을 찾지 못했습니다. 앱이 하위 폴더에 있다면 그 폴더를 직접 지정해 보세요 (예: vibe-signoff scan web).");
   // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
   const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));
   const unsupported = ((factMap.get("unsupported_platforms") as { name: string; kind: string }[] | undefined) ?? []).map(({ name, kind }) => ({ name, kind }));
@@ -178,7 +186,9 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
       name: readPackageJson(files)?.name ?? basename(root),
       framework: String(factMap.get("framework") ?? "unknown"),
       ...(entryFile(files) ? { entry: entryFile(files) } : {}),
+      ...(apps.length > 0 ? { apps } : {}),
     },
+    ...(banners.length > 0 ? { banners } : {}),
     options: {
       mode,
       ...(live ? { liveUrl: live.startUrl, livePages: live.pages.length } : {}),

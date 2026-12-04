@@ -36,7 +36,7 @@ vibe-signoff login [dir] --live <url> [--browser <name>]  # 직접 로그인해 
 | `--live <url>` | 없음 | 렌더링 검사. 이 URL과 같은 origin의 링크만 따라간다. 최대 20페이지. `playwright`·`@axe-core/playwright`가 필요하다 (선택 설치, 아래 6장) |
 | `--browser <chrome\|msedge\|chromium>` | 자동 | `--live`에 쓸 브라우저. 주지 않으면 설치된 Chrome → Edge → Playwright Chromium 순서로 찾는다 (6장). `--live` 없이 쓰면 종료 코드 2 |
 | `--no-session` | 꺼짐 | `vibe-signoff login`으로 저장한 로그인 세션을 쓰지 않는다 (1.2) |
-| `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. `--live`의 대상 URL 접속은 예외. OSV에는 `package-lock.json`의 공개 레지스트리 패키지 **이름·버전·생태계만** 보내고(사용자 코드·파일 경로·프로젝트 이름은 보내지 않는다), 리포트에 "OSV에 패키지 이름·버전 N개를 조회했습니다" 한 줄을 남긴다. lock 파일이 없거나 조회에 실패하면 경고만 하고 의존성 검사는 N/A |
+| `--no-network` | 꺼짐 | OSV 조회 등 모든 외부 요청을 끈다. (OSV에 보내는 패키지는 앱마다 찾은 `package-lock.json`에서 모은다: 앱 폴더에 있으면 그것, 없으면 가까운 위 폴더. 같은 이름@버전은 한 번만, 2026-12-05) `--live`의 대상 URL 접속은 예외. OSV에는 `package-lock.json`의 공개 레지스트리 패키지 **이름·버전·생태계만** 보내고(사용자 코드·파일 경로·프로젝트 이름은 보내지 않는다), 리포트에 "OSV에 패키지 이름·버전 N개를 조회했습니다" 한 줄을 남긴다. lock 파일이 없거나 조회에 실패하면 경고만 하고 의존성 검사는 N/A |
 | `--ai` | 꺼짐 | LLM 의미 검사 (기획서 4.6). 켤 때 무엇을 보내는지 먼저 출력한다 |
 | `--region <kr\|global>` | `kr` | 지역 기준 (쿠키 동의 등) |
 | `--format <terminal\|json\|markdown\|html\|sarif>` | `terminal` | 리포트 형식. markdown은 PR 댓글·이슈용, html은 파일 하나로 여는 보고서(모든 값 이스케이프, 외부 리소스 없음), sarif는 GitHub 코드 스캐닝용 (report-schema.md 4장) |
