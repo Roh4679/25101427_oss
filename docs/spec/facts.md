@@ -65,7 +65,7 @@ interface PageRoute {
 
 | 키 | 타입 | 생성 | 설명 | 단계 |
 |---|---|---|---|---|
-| `pages` | `PageRoute[]` | 라우트 해석기 | 모든 페이지. 설정 파일 > live > 정적 해석 > 푸터 링크 순으로 병합 (같은 path는 우선순위 높은 것 유지) | 4 |
+| `pages` | `PageRoute[]` | 라우트 해석기 | 모든 페이지. 설정 파일 > live > 정적 해석 > 푸터 링크 순으로 병합 (같은 path는 우선순위 높은 것 유지). 정적 페이지 본문(`text`)은 보이는 글자만 모은다: `role: data` 조각은 넣지 않는다 (2026-12-05, 정밀도 재설계 3단계) | 4 |
 | `footer_links` | `{ text: string; href: string } & Loc[]` | 라우트 해석기 | `<footer>` 안의 링크 | 4 |
 | `footer_text` | `string` | 라우트 해석기 | `<footer>` 안 텍스트 전체 (사업자 정보 확인용) | 4 |
 

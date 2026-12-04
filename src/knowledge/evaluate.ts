@@ -317,7 +317,8 @@ export function renderShow(templates: string[], el: unknown, fact: string | unde
 }
 
 function traceFound(o: Obligation, facts: FactMap): boolean {
-  const texts = strings(pluck(facts.get("all_text"), ["text"])).map(normalize);
+  // 흔적은 보이는 글자에서만: 데이터 값(비교값·상태 코드)의 흔적 단어가 확실한 실패를 풀지 않게 (T189)
+  const texts = strings(pluck(onScreen(facts.get("all_text"), true), ["text"])).map(normalize);
   return (o.trace ?? []).some((item) => texts.some((t) => matchItem(t, item)));
 }
 
