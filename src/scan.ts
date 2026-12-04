@@ -6,7 +6,7 @@ import { evaluate } from "./knowledge/evaluate.js";
 import { loadKnowledge } from "./knowledge/loader.js";
 import { ARTICLE_TODO, type Obligation } from "./knowledge/schema.js";
 import { loadLabels, type Labels } from "./knowledge/labels.js";
-import { loadServices, type EnvNames, type Service } from "./knowledge/services.js";
+import { loadServices, type EnvNames, type SecretDetection, type Service } from "./knowledge/services.js";
 import { collectFiles } from "./scanner/files.js";
 import { projectDetector, readPackageJson } from "./scanner/project.js";
 import { paymentsDetector, platformsDetector, servicesDetector } from "./scanner/services.js";
@@ -56,12 +56,13 @@ export interface Knowledge {
   axeRules: AxeRules;
   crawlSkip: CrawlSkip; // --live에서 방문하지 않을 링크
   userContent: string[]; // 사용자 게시물을 추가하는 호출
+  secretDetection: SecretDetection; // 키 탐지 엔트로피 기준·맥락 낱말
   labels: Labels;
   checklist: ChecklistItem[];
 }
 
 export const loadDefaultKnowledge = (): Knowledge => {
-  const { services, payments, unsupported, auth, auth_calls, auth_checks, env_names, tracking_cookies, axe_rules, crawl_skip, user_content } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
+  const { services, payments, unsupported, auth, auth_calls, auth_checks, env_names, tracking_cookies, axe_rules, crawl_skip, user_content, secret_detection } = loadServices(`${KNOWLEDGE_DIR}services.yaml`);
   return {
     obligations: loadKnowledge(KNOWLEDGE_DIR),
     services,
@@ -75,6 +76,7 @@ export const loadDefaultKnowledge = (): Knowledge => {
     axeRules: axe_rules,
     crawlSkip: crawl_skip,
     userContent: user_content,
+    secretDetection: secret_detection,
     labels: loadLabels(`${KNOWLEDGE_DIR}labels.yaml`),
     checklist: loadChecklist(`${KNOWLEDGE_DIR}checklist.yaml`),
   };
@@ -121,7 +123,7 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
 
   const detectors = [
     projectDetector, servicesDetector(kb.services), paymentsDetector(kb.payments), platformsDetector(kb.unsupported), authDetector(kb.auth, kb.authCalls, kb.authChecks), contentDetector, routesDetector(config, rendered?.pages, live && new URL(live.startUrl).origin), textDetector, formsDetector(kb.authCalls), scriptsDetector, imagesDetector,
-    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames), databaseDetector, authzDetector, patternsDetector, userContentDetector(kb.userContent),
+    secretsDetector({ tracked: git?.tracked, ignored }, kb.envNames, kb.secretDetection, config.allowSecrets), databaseDetector, authzDetector, patternsDetector, userContentDetector(kb.userContent),
   ];
   const facts = [{ key: "region", value: options.region }, ...gitFacts, ...detectors.flatMap((d) => d.detect(ctx))];
 
@@ -159,6 +161,12 @@ export function scan(root: string, config: Config, options: ScanOptions, kb: Kno
   if (skipped.length > 0) {
     const shown = skipped.slice(0, 5).map((u) => new URL(u).pathname + (/^#!?\//.test(new URL(u).hash) ? new URL(u).hash : ""));
     notes.push(`로그아웃·삭제·결제처럼 열기만 해도 실행될 수 있는 링크 ${skipped.length}개는 방문하지 않았습니다: ${shown.join(", ")}${skipped.length > 5 ? " 등" : ""}.`);
+  }
+  // 키 탐지 예외 처리 건수: 예외 남용을 리뷰에서 알아볼 수 있게 항상 리포트에 남긴다
+  const ignoredKeys = (factMap.get("secrets_ignored") as { via: string }[] | undefined) ?? [];
+  if (ignoredKeys.length > 0) {
+    const by = (v: string) => ignoredKeys.filter((k) => k.via === v).length;
+    notes.push(`키 탐지 예외 처리 ${ignoredKeys.length}건 (주석 ${by("comment")}건, 설정 ${by("config")}건). 예외가 맞는지 함께 검토하세요.`);
   }
   // 수동 체크리스트 답 (있으면 참고용으로 붙인다, 점수 제외)
   const checklist = readAnswers(join(root, CHECKLIST_FILE), kb.checklist, (m) => warnings.push(m));

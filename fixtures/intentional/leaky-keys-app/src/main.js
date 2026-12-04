@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 
-const OPENAI_API_KEY = "sk-proj-FAKE_TEST_HARDCODED_DO_NOT_USE_1111111111";
+const OPENAI_API_KEY = "FAKE_KEY_HARDCODED"; // 준비할 때 무작위 모양 가짜 키로 바뀐다 (fixture.setup.json keys)
 
 const client = new OpenAI({
   apiKey: import.meta.env.VITE_OPENAI_API_KEY || OPENAI_API_KEY,

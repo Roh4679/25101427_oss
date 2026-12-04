@@ -170,6 +170,28 @@ describe("knowledge/kr 항목별 통과·실패", () => {
     expect(r.findings[0]!.message).toContain("허용 도메인(HTTP 리퍼러)");
   });
 
+  it("T166 확실한 실패와 확인 필요가 함께 있으면 확실한 실패가 이긴다 (combine 버그 재현, 2026-12-05)", () => {
+    const tracked = { env_files_exposed: [{ reason: "tracked", file: ".env", line: 1 }] };
+    const maps = { public_keys_needing_restriction: [{ name: "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", file: ".env", line: 2 }] };
+    // 증거 순서와 상관없이: review_if(확인 필요)가 뒤에 있어도 앞에 있어도 차단
+    const r = status({ ...tracked, ...maps })["security/secret-exposure"]!;
+    expect(r).toMatchObject({ status: "fail", mitigated: false });
+    expect(r.findings.map((f) => f.location?.file ?? "-")).toContain(".env");
+  });
+
+  it("T178 키 확인 필요(secrets_suspected)만 있으면 위치·이유를 붙인 확인 필요 (차단 아님, review: true)", () => {
+    const suspected = [{ rule: "openai-api-key", name: "label", masked: "sk-F****", via: "hardcoded", reason: "generic", file: "src/a.ts", line: 4 }];
+    const r = status({ secrets_suspected: suspected })["security/secret-exposure"]!;
+    expect(r).toMatchObject({ status: "needs_review", mitigated: true });
+    expect(r.findings).toMatchObject([{ location: { file: "src/a.ts", line: 4 }, detail: "label=sk-F**** (서비스 형식이 아닌 일반 패턴)" }]);
+    expect(r.findings[0]!.message).toContain("vibe-signoff-ignore");
+    // 서버 전용 .env(env_file)의 확인 필요는 노출이 아니다
+    expect(status({ secrets_suspected: [{ ...suspected[0], via: "env_file" }] })["security/secret-exposure"]!.status).toBe("pass");
+    // 확실한 키와 함께 있으면 확실한 실패가 이긴다 (T166)
+    const both = status({ secrets_suspected: suspected, secrets_exposed: [{ rule: "openai-api-key", masked: "sk-p****", via: "hardcoded", file: "src/b.ts", line: 1 }] });
+    expect(both["security/secret-exposure"]).toMatchObject({ status: "fail", mitigated: false });
+  });
+
   it("security/db-access: 통과 / 실패(RLS 없음) / 확인 필요(SQL 없이 .from()) / Supabase·Firebase 안 쓰면 N/A", () => {
     const base = { uses_supabase: true, supabase_migrations: ["supabase/migrations/1.sql"] };
     expect(status(base)["security/db-access"]!.status).toBe("pass");

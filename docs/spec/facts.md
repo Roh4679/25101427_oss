@@ -150,7 +150,9 @@ type FieldKind = "email" | "phone" | "name" | "birth" | "gender" | "address" | "
 | `env_files` | `{ path: string; gitignored: boolean; git_tracked: boolean \| null }[]` | `secrets` | `.env`, `.env.*` 파일 (`.env.example`, `.env.sample`, `.env.template` 제외). `git_tracked`가 없으면 `null` | 5 |
 | `env_files_exposed` | `{ reason: "tracked" \| "not_ignored" } & Loc[]` | `secrets` | `env_files` 중 `git_tracked: true`이거나 `gitignored: false`인 파일. 둘 다면 `tracked` | 5 |
 | `session_files_exposed` | `{ reason: "tracked" \| "not_ignored" } & Loc[]` | `secrets` | 프로젝트 안의 로그인 세션 파일(`.json` 중 `"cookies": [`와 `"origins": [`가 모두 있는 Playwright storageState 모양)이 git에 추적되거나 무시되지 않음. 이 도구의 세션은 사용자 홈(`~/.vibe-signoff/sessions`)에 두므로 여기 걸리는 것은 다른 도구가 만든 파일이다 | 8 |
-| `secrets_exposed` | `{ rule: string; name?: string; masked: string; via: "hardcoded" \| "public_env" \| "env_file" } & Loc[]` | `secrets` / adapters/gitleaks | 비밀값 후보. `via`: `hardcoded` = 소스 코드에 직접 씀, `public_env` = 클라이언트에 노출되는 변수(`NEXT_PUBLIC_*`, `VITE_*`)에 비밀값, `env_file` = 그 밖의 `.env` 변수. `name`: `.env` 변수 이름, 또는 코드에서 값 바로 앞의 `이름 =`·`이름:`. 값 형식(키 형식, `://아이디:비밀번호@`)이면 이름과 무관하게, 아니면 이름(SECRET·SERVICE_ROLE·PRIVATE_KEY·API_KEY·TOKEN·PASSWORD·DATABASE_URL)으로 판단한다. **공개용으로 설계된 이름(`services.yaml` `env_names.public`)과 제한 필요 이름(`env_names.restricted`)은 제외** | 5 |
+| `secrets_exposed` | `{ rule: string; name?: string; masked: string; via: "hardcoded" \| "public_env" \| "env_file" } & Loc[]` | `secrets` / adapters/gitleaks | 비밀값 후보. `via`: `hardcoded` = 소스 코드에 직접 씀, `public_env` = 클라이언트에 노출되는 변수(`NEXT_PUBLIC_*`, `VITE_*`)에 비밀값, `env_file` = 그 밖의 `.env` 변수. `name`: `.env` 변수 이름, 또는 코드에서 값 바로 앞의 `이름 =`·`이름:`. 값 형식(키 형식, `://아이디:비밀번호@`)이면 이름과 무관하게, 아니면 이름(SECRET·SERVICE_ROLE·PRIVATE_KEY·API_KEY·TOKEN·PASSWORD·DATABASE_URL)으로 판단한다. **공개용으로 설계된 이름(`services.yaml` `env_names.public`)과 제한 필요 이름(`env_names.restricted`)은 제외**. 값 형식 후보 중 **확실한 것만** 여기에 넣는다(2026-12-05): 서비스 형식 + 엔트로피 `certain` 이상 + 맥락이 낮지 않음, 또는 일반 패턴 + 대·소문자·숫자 혼합 + 비밀 이름(`secret_names`)에 대입. 접두사 앞에 영문자·숫자·`-`·`_`가 붙으면 후보가 아니고, 단어 조합 모양·엔트로피 `exclude` 미만은 제외한다. 비밀 이름의 `.env` 변수는 값 모양과 상관없이 여기 | 5 |
+| `secrets_suspected` | `secrets_exposed` 원소 `& { reason: "generic" \| "low_entropy" \| "low_context" }` | `secrets` | 키처럼 보이지만 확실하지 않은 값 (2026-12-05). `generic` = 접두사만 맞는 일반 패턴(대·소문자·숫자 혼합 + 비밀 이름 대입이 아님), `low_entropy` = 엔트로피가 `exclude` 이상 `certain` 미만, `low_context` = CSS 클래스(`css_attrs`)·import 경로·URL 안. 기준은 `services.yaml` `secret_detection`, 단계 표는 [scoring.md](../scoring.md) "키 탐지 기준값" | 8 |
+| `secrets_ignored` | `{ via: "comment" \| "config"; rule: string; masked: string } & Loc[]` | `secrets` | 예외 처리한 키 후보 (확실·확인 필요 모두). `comment` = 같은 줄이나 바로 윗줄에 `vibe-signoff-ignore`, `config` = 설정 `allowSecrets`("경로 glob" 또는 "경로:줄"). 리포트 `notes`에 건수를 표시한다 | 8 |
 | `public_keys_needing_restriction` | `{ name: string } & Loc[]` | `secrets` | `.env`의 변수 중 이름이 `services.yaml` `env_names.restricted`(Google Maps 키 등)에 맞는 것. 공개되지만 허용 도메인·API 제한이 필요한 키 | 5 |
 | `supabase_migrations` | `string[]` | `supabase` | `supabase/` 아래 `.sql` 파일 경로 (경로순) | 5 |
 | `supabase_tables_without_rls` | `{ table: string } & Loc[]` | `supabase` | 마이그레이션 SQL에서 `create table` 후 `enable row level security`가 없는 public 테이블. 여러 파일이면 경로순으로 읽어 마지막 상태(`disable`이 뒤에 오면 꺼짐) | 5 |
@@ -186,6 +188,7 @@ git 추적 규칙
   | `.env`가 추적됨, 또는 무시되지 않음 (`env_files_exposed`) | 실패 → 차단 |
   | `secrets_exposed`에 `via: public_env` (`.env`가 무시돼도) | 실패 → 차단 |
   | `secrets_exposed`에 `via: hardcoded` | 실패 → 차단 |
+  | `secrets_suspected`에 `via: hardcoded`·`public_env` (2026-12-05) | 확인 필요 (위치·이유 표시, 차단 없음). 확실한 실패와 함께면 실패 |
   | `via: env_file`만 있고 그 `.env`가 정상 | 정상 |
 
 ## 7. 렌더링 (src/rules/live, `--live` 일 때만)

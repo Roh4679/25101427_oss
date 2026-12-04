@@ -24,6 +24,11 @@ env_files_exposed.reason:        # facts.md env_files_exposed
   tracked: (git에 올라가 있음)
   not_ignored: (.gitignore에 없음)
 
+secrets_suspected.reason:    # facts.md secrets_suspected
+  generic: 서비스 형식이 아닌 일반 패턴
+  low_entropy: 무작위성이 낮음
+  low_context: CSS 클래스·import 경로·URL 안
+
 session_files_exposed.reason:    # facts.md session_files_exposed
   tracked: (git에 올라가 있음)
   not_ignored: (.gitignore에 없음)

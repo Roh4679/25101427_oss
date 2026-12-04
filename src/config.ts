@@ -23,6 +23,8 @@ export const configSchema = z
       .optional(),
     confirmations: z.record(z.string(), z.enum(["pass", "fail"])).optional(),
     ignorePaths: z.array(z.string()).optional(),
+    // 키 탐지 예외: "경로 glob" 또는 "경로:줄". 리포트에 예외 처리 건수를 표시한다
+    allowSecrets: z.array(z.string().min(1)).optional(),
   })
   .strict();
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readGit } from "../../src/adapters/git.js";
 import { scan } from "../../src/scan.js";
-import { prepareFixture } from "./prepare.js";
+import { fixtureKeys, prepareFixture } from "./prepare.js";
 
 const fixture = (name: string) => join(import.meta.dirname, "../../fixtures/intentional", name);
 
@@ -31,6 +31,17 @@ describe("prepareFixture (실제 git 상태)", () => {
     expect(git.ignored).toEqual([".env"]);
     expect(git.tracked).not.toContain(".env");
     expect(git.tracked).toContain("package.json");
+  });
+
+  it("leaky-keys-app: 가짜 키는 준비할 때 만들어 넣는다 (저장소에는 자리표시만)", () => {
+    const keys = fixtureKeys(fixture("leaky-keys-app"));
+    const root = prepareFixture(fixture("leaky-keys-app"));
+    const main = readFileSync(join(root, "src/main.js"), "utf8");
+    expect(main).toContain(keys.FAKE_KEY_HARDCODED);
+    expect(main).not.toContain("FAKE_KEY_");
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(`VITE_OPENAI_API_KEY=${keys.FAKE_KEY_ENV}\n`);
+    // 저장소의 앱 파일과 준비 파일에는 키 모양 문자열이 없다
+    for (const f of ["src/main.js", "fixture.setup.json"]) expect(readFileSync(join(fixture("leaky-keys-app"), f), "utf8")).not.toMatch(/sk-proj-[A-Za-z0-9_-]{20,}/);
   });
 
   it("leaky-keys-app: .gitignore가 없어 .env가 커밋된다", () => {

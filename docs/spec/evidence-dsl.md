@@ -71,6 +71,7 @@ trigger:
   | `message` | 이 증거가 실패했을 때의 메시지. 원인별 메시지가 있으면 항목의 대표 메시지가 된다 |
   | `locate: 경로` | 걸린 원소에서 위치(Loc)를 꺼낼 경로. 예: `consent.prechecked` → 미리 체크된 체크박스 줄 |
   | `show: [틀...]` | 위치 옆에 보일 내용. `{필드}`를 원소 값으로 채우며, 모든 칸을 채울 수 있는 첫 틀을 쓴다. 값은 `labels.yaml`의 `Fact.필드` 표시 이름으로 바꾼다. 예: `["{name}={masked}", "{masked}"]` |
+  | `review: true` | 이 증거가 `fail`이면 걸린 원소의 위치를 그대로 붙인 **unknown**(확인 필요, `certain: false`)으로 바꾼다. 치명 항목에서도 차단하지 않는다. `review_if`와 달리 위치가 있다. 예: 키처럼 보이지만 확실하지 않은 값 `secrets_suspected` (2026-12-05). 의무의 최상위 증거에 쓴다 (`any` 안에서는 적용하지 않는다) |
 
 ### 3.2 증거 결합
 
@@ -78,6 +79,8 @@ trigger:
 2. 아니고 `unknown`이 하나라도 있으면 `unknown`
 3. 아니면 점수 중 최솟값 (1이면 `pass`, 아니면 `partial`)
 4. 건너뛰고 남은 증거가 없으면 `pass`
+
+확실성(`certain`)은 **가장 나쁜 확실한 결과**를 따른다: 확실한 실패 > 확인 필요 > 통과 (2026-12-05, scoring.md T166). `fail` 증거가 있으면 그중 `certain: false`가 아닌 것들로 정하고(하나라도 `true`면 `true`, 정해지지 않았으면 3.3의 흔적 규칙), `review_if`·`review: true`의 확인 필요가 같은 의무의 확실한 실패를 풀지 않는다.
 
 평가기 출력은 `{ id, applicable, outcome: pass|partial|unknown|fail, score, certain, reasons: string[], findings }` 이다. `certain`은 3.3으로 정한다. 이것을 상태·점수로 바꾸는 일은 점수 모델이 한다 ([docs/scoring.md](../scoring.md)).
 
@@ -318,6 +321,8 @@ env_names:
 - 문구는 항상 "해외 서버로 이전될 수 있음"이다. 실제 이전 여부·국가는 사용자가 확인한다 (`privacy/overseas-transfer`는 `semi`).
 - 패키지 이름은 추측하지 않는다. 항목을 추가할 때 npm에 실제로 있는지 확인한다.
 - `env_names`는 클라이언트 접두사(`NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`, `NUXT_PUBLIC_`, `PUBLIC_`)를 뗀 이름이 같거나 `_이름`으로 끝나면 맞는다 (`NEXT_PUBLIC_MYAPP_FIREBASE_API_KEY` → `FIREBASE_API_KEY`).
+
+`secret_detection`: 키 탐지 정확도 기준 (2026-12-05). `entropy`(`hex`·`upper_digit`·`mixed`마다 `{ exclude, certain }`, 비트/글자), `secret_names`(가능성을 높이는 변수 이름 낱말), `css_attrs`(가능성을 낮추는 CSS 클래스 속성). 단계와 측정 근거는 [scoring.md](../scoring.md) "키 탐지 기준값". 서비스별 키 형식(접두사·길이·허용 글자)은 코드(`src/rules/static/secrets.ts`)에 둔다.
 
 `tracking_cookies`: 동의 전 추적 쿠키로 볼 쿠키 이름 패턴 (`*`는 아무 글자). 예: `_ga`, `_ga_*`, `_gid`, `_fbp`. 공개 설치 안내에 나오는 이름만 적는다.
 

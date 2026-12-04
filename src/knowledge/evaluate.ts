@@ -217,8 +217,14 @@ function evalEvidence(ctx: Ctx, e: Evidence): Step | "skip" {
 }
 
 // 증거 결합 (evidence-dsl.md 3.2). 남은 증거가 없으면 pass.
+// 확실성은 가장 나쁜 확실한 결과를 따른다: 확실한 실패 > 확인 필요 > 통과 (T166).
+// 실패가 있으면 그 실패들만 보고, 확실성이 정해지지 않은 실패(undefined → 흔적 규칙)도 확인 필요보다 앞선다.
 function combine(list: Step[]): Step {
-  const flags = { certain: list.find((r) => r.certain !== undefined)?.certain, verified: list.some((r) => r.verified) };
+  const fails = list.filter((r) => r.outcome === "fail");
+  const firm = fails.filter((r) => r.certain !== false);
+  const pool = firm.length > 0 ? firm : fails.length > 0 ? fails : list;
+  const certain = pool.some((r) => r.certain === true) ? true : pool.find((r) => r.certain !== undefined)?.certain;
+  const flags = { certain, verified: list.some((r) => r.verified) };
   const r = combineOutcome(list);
   return { ...r, ...(flags.certain !== undefined ? { certain: flags.certain } : {}), ...(flags.verified ? { verified: true } : {}) };
 }
@@ -328,7 +334,13 @@ export function evaluate(o: Obligation, facts: FactMap, mode: "static" | "live",
     const locations = at.length > 0 ? at : [locOf(el)];
     return locations.map((location) => ({ ...base(e.message), ...(location ? { location } : {}), ...(detail ? { detail } : {}) }));
   };
-  const steps = o.evidence.map((e) => evalEvidence({ o, facts, mode, finding }, e)).filter((x): x is Step => x !== "skip");
+  // review: true → 그 증거의 실패는 위치가 붙은 확인 필요 (evidence-dsl.md 3.1)
+  const steps = o.evidence
+    .map((e) => {
+      const s = evalEvidence({ o, facts, mode, finding }, e);
+      return e.review && s !== "skip" && s.outcome === "fail" ? { ...s, outcome: "unknown" as const, certain: false } : s;
+    })
+    .filter((x): x is Step => x !== "skip");
   const r = combine(steps);
 
   // 확실성 (evidence-dsl.md 3.3): 흔적이 없고 맞는 페이지도 없을 때만 확실한 실패

@@ -7,27 +7,31 @@
 
 ## 의도적 가짜 키
 
-`fixtures/`의 `.env`와 소스에 있는 키는 **탐지 규칙을 시험하려고 일부러 넣은 가짜 값**이다.
+`fixtures/`의 `.env`와 소스에 들어가는 키는 **탐지 규칙을 시험하려고 일부러 넣는 가짜 값**이다.
 
-- 값에 모두 `FAKE_TEST`(그리고 `DO_NOT_USE`)가 들어 있다. 실제 키가 아니며 어떤 서비스에서도 동작하지 않는다.
-- 위치는 두 곳뿐이다: `fixture.setup.json`(준비할 때 만드는 `.env` 내용), `leaky-keys-app/src/main.js`(하드코딩 탐지용).
-- 접두어(`sk-proj-` 등)와 길이는 vibe-signoff의 탐지 규칙에 걸리도록 맞췄다. 실제 서비스 키와 헷갈리지 않도록 본문은 사람이 읽을 수 있는 단어로 쓴다.
-- 저장소 최상위 `.gitleaks.toml`은 위 두 곳만 예외로 둔다. 다른 비밀값 검사 도구가 이 파일들을 잡으면 같은 이유로 예외 처리한다.
-- `fixtures/` 밖에는 가짜 키도 두지 않는다. 단위 테스트의 키 문자열은 테스트 안에서 조립한다.
+- **저장소에는 진짜처럼 보이는 키를 두지 않는다** (GitHub 푸시 보호·서비스 유출 알림 방지, 2026-12-05). 앱 파일과 `fixture.setup.json`에는 자리표시(`FAKE_KEY_HARDCODED` 등)만 쓰고, 준비 함수가 실행할 때 `fixture.setup.json`의 `keys`대로 무작위 모양 가짜 키를 만들어 바꿔 넣는다 (`test/fake-key.ts`).
+- 가짜 키 본문은 `FAKE`로 시작하고(16진수 제외) 시드로 정해지는 의사 난수 글자다. 매번 같은 값이고 어떤 서비스에서도 동작하지 않는다. 무작위 모양이어야 엔트로피 검사를 통과해 "확실한 키"로 잡힌다 (단어로 쓴 옛 가짜 키는 이제 단어 조합으로 제외된다).
+- 단위 테스트의 키도 같은 생성기(`fakeKey`)로 실행할 때 만든다.
+- 저장소 최상위 `.gitleaks.toml`은 예전 커밋에 남은 가짜 키와 `fixture.setup.json`만 예외로 둔다.
 
 ## fixture 준비
 
 골든 테스트와 데모(`npm run demo -- <이름>`)는 같은 준비 함수(`test/fixtures/prepare.ts`)를 쓴다.
 
 1. fixture 폴더를 임시 폴더에 복사한다 (`expected.json`, `fixture.setup.json` 제외).
-2. `fixture.setup.json`의 `files`(예: `.env`)를 만든다. `.env`는 저장소에 두지 않는다.
+2. `fixture.setup.json`의 `files`(예: `.env`)를 만든다. `.env`는 저장소에 두지 않는다. `keys`가 있으면 모든 파일의 자리표시를 가짜 키로 바꾼다.
 3. `git init` → `git add -A`(그 fixture의 `.gitignore`를 따른다) → `git commit`.
 
 그래서 `.gitignore`가 `.env`를 무시하는 앱은 `.env`가 추적되지 않고, `.gitignore`가 없는 앱은 `.env`가 커밋된다. vibe-signoff 저장소 자체의 git 정보는 판정에 쓰지 않는다.
 
 ```json
-{ "files": { ".env": "SUPABASE_SERVICE_ROLE_KEY=FAKE_TEST_..." } }
+{
+  "keys": { "FAKE_KEY_ENV": { "prefix": "sk-proj-", "length": 48 } },
+  "files": { ".env": "VITE_OPENAI_API_KEY=FAKE_KEY_ENV\n" }
+}
 ```
+
+`keys`의 이름은 `FAKE_KEY_`로 시작한다. `charset`은 `mixed`(기본)·`upper_digit`(AWS)·`hex`.
 
 ## 정답지 형식
 

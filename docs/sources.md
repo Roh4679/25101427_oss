@@ -61,7 +61,9 @@ GPL 계열은 없다. 기본 설치(런타임)에 함께 설치되는 패키지�
 
 | 패턴 | 위치 | 출처 |
 |---|---|---|
-| 키 형식 정규식 (`sk-`·`sk-proj-` OpenAI, `sk-ant-` Anthropic, `sk_live_`·`rk_live_` Stripe, `AKIA`·`ASIA` AWS, `ghp_` 등 GitHub, PEM `BEGIN PRIVATE KEY`, `://아이디:비밀번호@`) | `src/rules/static/secrets.ts` | 각 서비스가 공개한 키 접두사 형식을 바탕으로 직접 작성. gitleaks·trufflehog 등의 규칙 파일(`gitleaks.toml` 기본 규칙 등)은 참고하지 않았다. 접두사 형식 자체는 여러 비밀값 검사 도구에 공통으로 쓰이는 공개 정보다 |
+| 키 형식 정규식 (`sk-`·`sk-proj-` OpenAI, `sk-ant-` Anthropic, `sk_live_`·`rk_live_` Stripe, `AKIA`·`ASIA` AWS, `ghp_` 등 GitHub, PEM `BEGIN PRIVATE KEY`, `://아이디:비밀번호@`) | `src/rules/static/secrets.ts` | 각 서비스가 공개한 키 접두사 형식을 바탕으로 직접 작성. gitleaks·trufflehog 등의 규칙 파일(`gitleaks.toml` 기본 규칙 등)은 참고하지 않았다. 접두사 형식 자체는 여러 비밀값 검사 도구에 공통으로 쓰이는 공개 정보다. **서비스 형식의 길이**(2026-12-05): AWS 접근 키 ID 본문 16자 A-Z2-7, GitHub `gh?_` 본문 36자는 널리 공개된 형식이다. OpenAI 옛 형식 본문 48자도 널리 알려진 길이지만 공식 문서로 확인하지 못했다. OpenAI 프로젝트 키(`sk-proj-`)·Anthropic(`sk-ant-api??-`)·Stripe(`sk_live_`)는 공식 길이를 확인하지 못해 **최소 길이(40·40·24자)와 허용 글자만** 본다 (추측한 정확한 길이를 넣지 않음) |
+| 섀넌 엔트로피, 단어 조합 모양 판별 | `src/rules/static/secrets.ts` | 일반적인 정보 이론 공식(비트/글자)을 직접 구현. 기준값은 직접 측정했다 (docs/scoring.md "키 탐지 기준값") |
+| 테스트용 결정적 의사 난수 (mulberry32) | `test/fake-key.ts` | 공개된 짧은 알고리즘(Tommy Ettinger, 퍼블릭 도메인)을 직접 작성. 가짜 키를 실행할 때 만들어 저장소에 키 모양 문자열을 두지 않는다 |
 | 분석 툴 스크립트 주소 (`googletagmanager.com/gtag/js`, `connect.facebook.net/.../fbevents.js`, `cdn.mxpnl.com`, `t1.daumcdn.net/kas/static/kp.js`, `wcs.naver.net/wcslog.js`) | `src/rules/static/scripts.ts` | 각 서비스의 공개 설치 안내에 나오는 주소 |
 | 위험 패턴 (`eval`, `dangerouslySetInnerHTML`, CORS `*`) | `src/rules/static/patterns.ts` | 일반적인 보안 점검 항목을 직접 정규식으로 작성. Semgrep 규칙은 복사하지 않았다 |
 

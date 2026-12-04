@@ -14,7 +14,7 @@ export const FACT_KEYS = new Set([
   // 5. 접근성
   "img_missing_alt",
   // 6. 보안
-  "git_tracked", "gitignored", "env_files", "env_files_exposed", "session_files_exposed", "secrets_exposed", "public_keys_needing_restriction",
+  "git_tracked", "gitignored", "env_files", "env_files_exposed", "session_files_exposed", "secrets_exposed", "secrets_suspected", "secrets_ignored", "public_keys_needing_restriction",
   "supabase_migrations", "supabase_tables_without_rls", "supabase_open_policies", "supabase_from_calls", "service_role_in_client", "firebase_open_rules", "dangerous_patterns",
   "firebase_rules_files", "authz_login_only", "firebase_owner_field_unchecked", "public_storage_buckets", "storage_calls", "storage_configs", "privileged_sql", "admin_api_routes", "id_routes",
   // 7. 렌더링

@@ -22,7 +22,12 @@ const serviceSchema = z
     message: "packages·hosts·files 중 하나 이상이 필요합니다",
   });
 
-const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "대문자·숫자·_ 로 된 변수 이름");
+// exclude 미만 제외, certain 미만 확인 필요 (비트/글자)
+const threshold = z
+  .object({ exclude: z.number().min(0), certain: z.number().min(0) })
+  .strict()
+  .refine((t) => t.exclude <= t.certain, "exclude는 certain보다 클 수 없습니다");
+const envName =z.string().regex(/^[A-Z][A-Z0-9_]*$/, "대문자·숫자·_ 로 된 변수 이름");
 
 const fileSchema = z
   .object({
@@ -59,12 +64,21 @@ const fileSchema = z
         queries: z.array(z.string().min(1)).min(1),
       })
       .strict(),
+    // 키 탐지 정확도: 글자 종류별 엔트로피 기준, 맥락 낱말
+    secret_detection: z
+      .object({
+        entropy: z.object({ hex: threshold, upper_digit: threshold, mixed: threshold }).strict(),
+        secret_names: z.array(z.string().min(1)).min(1),
+        css_attrs: z.array(z.string().min(1)).min(1),
+      })
+      .strict(),
   })
   .strict();
 
 export type Service = z.infer<typeof serviceSchema>;
 export type ServicesFile = z.infer<typeof fileSchema>;
 export type EnvNames = ServicesFile["env_names"];
+export type SecretDetection = ServicesFile["secret_detection"];
 
 export const cookieMatcher = (patterns: string[]) => {
   const res = patterns.map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`));

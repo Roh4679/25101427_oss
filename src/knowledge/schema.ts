@@ -40,6 +40,7 @@ type Mode = {
   message?: string; // 이 증거가 실패했을 때의 메시지 (원인별 메시지)
   show?: string[]; // 위치 옆에 보일 내용. 원소 필드로 채우는 틀, 앞에서부터 모든 칸을 채울 수 있는 첫 틀
   locate?: string; // 걸린 원소에서 위치(Loc)를 꺼낼 경로 (예: consent.prechecked)
+  review?: true; // 이 증거의 실패는 위치를 붙인 확인 필요(불확실)로 본다 (치명 항목도 차단하지 않음)
 };
 
 export type Evidence = Mode &
@@ -70,6 +71,7 @@ const common = {
   message: z.string().min(1).optional(),
   show: z.array(z.string().min(1)).min(1).optional(),
   locate: z.string().min(1).optional(),
+  review: z.literal(true).optional(),
 };
 const ev = <K extends string, V extends z.ZodType>(key: K, value: V) => z.object({ [key]: value, ...common } as { [P in K]: V } & typeof common).strict();
 

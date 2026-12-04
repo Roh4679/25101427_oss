@@ -17,6 +17,13 @@
     # 소스에 직접 쓴 키, 클라이언트로 나가는 변수(NEXT_PUBLIC_·VITE_)의 비밀값. 위치 옆에 변수 이름과 마스킹한 값
     - none: { fact: secrets_exposed, field: via, in: [hardcoded, public_env] }
       show: ["{name}={masked}", "{masked}"]
+    # 키처럼 보이지만 확실하지 않은 값 (일반 패턴, 무작위성 중간, CSS·import·URL 안) → 위치를 붙인 확인 필요, 차단하지 않음 (2026-12-05)
+    - none: { fact: secrets_suspected, field: via, in: [hardcoded, public_env] }
+      review: true
+      show: ["{name}={masked} ({reason})", "{masked} ({reason})"]
+      message: >-
+        키처럼 보이는 값이 있습니다. 실제 키인지 확인하세요. 키라면 폐기하고 서버 전용 환경 변수로 옮기고,
+        키가 아니면 그 줄이나 윗줄에 // vibe-signoff-ignore 주석을 달거나 설정 allowSecrets에 적으세요 (예외 처리 건수는 리포트에 표시됩니다).
     # 공개되지만 제한이 필요한 키 (Google Maps 등, services.yaml env_names.restricted) → 확인 필요
     - review_if:
         when: public_keys_needing_restriction

@@ -6,13 +6,15 @@ import type { Detector, SourceFile } from "../../types.js";
 import { databaseDetector, openPolicies, tablesWithoutRls } from "./database.js";
 import { patternsDetector } from "./patterns.js";
 import { mask, secretsDetector } from "./secrets.js";
+import { fakeKey } from "../../../test/fake-key.js";
 
 const file = (path: string, content = ""): SourceFile => ({ path, content });
 const run = (d: Detector, files: SourceFile[]) =>
   Object.fromEntries(d.detect({ root: "/", files, mode: "static" }).map((f) => [f.key, f.value])) as Record<string, unknown>;
-const NAMES = loadServices(join(import.meta.dirname, "../../../knowledge/kr/services.yaml")).env_names;
-// 테스트용 키는 조립해서 만든다 (저장소에 키 모양 문자열을 두지 않는다, fixtures/README.md)
-const KEY = ["sk", "proj", "TESTONLY", "x".repeat(24)].join("-");
+const SV = loadServices(join(import.meta.dirname, "../../../knowledge/kr/services.yaml"));
+const NAMES = SV.env_names;
+// 테스트용 키는 실행할 때 만든다 (저장소에 키 모양 문자열을 두지 않는다, fixtures/README.md)
+const KEY = fakeKey("sk-proj-", 48, "security-test");
 
 describe(".gitignore 해석 (git 없을 때)", () => {
   const ignored = gitignoreMatcher([file(".gitignore", ".env*\n!.env.example\nnode_modules/\n/build\n"), file("apps/.gitignore", "secret.txt\n")]);
@@ -31,7 +33,7 @@ describe(".gitignore 해석 (git 없을 때)", () => {
 
 describe("secrets (T64~T71)", () => {
   const detect = (files: SourceFile[], tracked?: string[], ignoredPaths: string[] = []) =>
-    run(secretsDetector({ tracked, ignored: (p) => ignoredPaths.includes(p) }, NAMES), files);
+    run(secretsDetector({ tracked, ignored: (p) => ignoredPaths.includes(p) }, NAMES, SV.secret_detection), files);
 
   it("T64 무시되고 추적되지 않은 .env → 노출 없음", () => {
     expect(detect([file(".env", "A=1")], [], [".env"]).env_files_exposed).toEqual([]);

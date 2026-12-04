@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { imageInventory, provided, readAnswers } from "../checklist/index.js";
 import { loadDefaultKnowledge, scan } from "../scan.js";
 import type { Report } from "../types.js";
-import { prepareFixture } from "../../test/fixtures/prepare.js";
+import { fixtureKeys, prepareFixture } from "../../test/fixtures/prepare.js";
 import { renderExplain, renderStale } from "./explain.js";
 import { renderHtml } from "./html.js";
 import { renderMarkdown } from "./markdown.js";
@@ -22,7 +22,9 @@ const reportOf = (name: string): { root: string; report: Report } => {
 };
 const leaky = reportOf("leaky-keys-app");
 const signup = reportOf("signup-app");
-const RAW_KEYS = ["FAKE_TEST_KEY_DO_NOT_USE", "FAKE_TEST_HARDCODED_DO_NOT_USE"];
+// 준비할 때 넣은 가짜 키 원문 (리포트에는 앞 4자만 나와야 한다)
+const RAW = fixtureKeys(join(REPO, "fixtures/intentional/leaky-keys-app"));
+const RAW_KEYS = Object.values(RAW);
 
 describe("fix --rule: AI 수정 요청문", () => {
   it("비밀값은 마스킹된 값만 (원문 키가 없다)", () => {
@@ -177,6 +179,7 @@ describe("CLI (빌드 없이 tsx로 실제 실행)", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain("sk-p****");
     for (const raw of RAW_KEYS) expect(r.out).not.toContain(raw);
-    expect(readFileSync(join(leaky.root, ".env"), "utf8")).toContain("FAKE_TEST_KEY"); // 원문은 파일에만 있다
+    expect(RAW_KEYS).toHaveLength(2);
+    expect(readFileSync(join(leaky.root, ".env"), "utf8")).toContain(RAW.FAKE_KEY_ENV); // 원문은 파일에만 있다
   }, 60_000);
 });

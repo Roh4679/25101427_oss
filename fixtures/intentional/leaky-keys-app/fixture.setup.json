@@ -1,5 +1,9 @@
 {
+  "keys": {
+    "FAKE_KEY_HARDCODED": { "prefix": "sk-proj-", "length": 48 },
+    "FAKE_KEY_ENV": { "prefix": "sk-proj-", "length": 48 }
+  },
   "files": {
-    ".env": "VITE_OPENAI_API_KEY=sk-proj-FAKE_TEST_KEY_DO_NOT_USE_0000000000000000\n"
+    ".env": "VITE_OPENAI_API_KEY=FAKE_KEY_ENV\n"
   }
 }

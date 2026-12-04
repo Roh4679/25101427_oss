@@ -398,3 +398,64 @@ RLS만 켜고 정책이 없는 테이블은 아무도 접근할 수 없어 안�
 | # | 입력 | 기대 결과 |
 |---|---|---|
 | T165 | 단어 중간의 접두사: `ta`+`sk-runner-…`, `my_sk_live_…`, `x-ghp_…`, `x-AKIA…` (다른 기기에서 나온 오탐 재현) | 비밀값 아님. 접두사 앞이 영문자·숫자·`-`·`_`면 키 시작으로 보지 않는다. `Bearer sk-…`(앞이 공백)는 그대로 잡는다 |
+| T166 | git에 올라간 `.env`(확실한 실패) + Google Maps 키(`review_if`, 확인 필요) | `fail`, 차단. 증거 결합의 확실성은 **가장 나쁜 확실한 결과**를 따른다: 확실한 실패 > 확인 필요 > 통과 (전에는 먼저 나온 `certain: false`가 이겨 차단이 풀렸다) |
+| T167 | 서비스 형식 + 높은 엔트로피 (무작위 모양 `sk-proj-` 48자, `AKIA` + A-Z2-7 16자) | 확실 (`secrets_exposed`). AWS처럼 글자 종류가 정해진 형식에는 대·소문자 혼합 조건을 쓰지 않는다 |
+| T168 | kebab 이름(`sk-runner-queue-processing-worker`), 자리표시(`sk-proj-your-api-key-here-replace-me`), 반복(`AKIA`+`A`×16, `abc1`×10) | 제외 |
+| T169 | `sk-` + UUID, `sk-` + 16진수 40자 (`apiKey`에 대입해도) / 접두사 없는 UUID·16진수 토큰 | 확인 필요 (`generic`, 대·소문자 혼합이 아님) / 후보 아님 |
+| T170 | `sk-` + 혼합 30자 (서비스 형식 길이가 아닌 일반 패턴) | `OPENAI_KEY =`·`authToken:`에 대입하면 확실, 그 외 이름이면 확인 필요 (`generic`) |
+| T171 | 엔트로피 중간 (`sk-proj-FAKE_TEST_KEY_DO_NOT_USE_000…`, upper_digit 2.76) | 확인 필요 (`low_entropy`) |
+| T172 | 서비스 형식이 `className=` 값, `import … from` 경로, URL 안 (`https://…/sk-proj-….js`) | 확인 필요 (`low_context`) |
+| T173 | `.env`의 `VITE_OPENAI_API_KEY=whatever` | 확실 (비밀 이름 변수는 값 모양과 상관없이, 기존 규칙) |
+| T174 | 확인 필요·예외 처리한 키 | 사실에도 앞 4자만 (원문 없음) |
+| T175 | 같은 줄 끝 또는 **주석만 있는** 윗줄의 `// vibe-signoff-ignore` | 예외 (`secrets_ignored` via `comment`). 윗줄 끝에 단 주석은 다음 줄을 풀지 않는다 |
+| T176 | 설정 `"allowSecrets": ["docs/**", "src/b.ts:2"]` | 그 경로·그 줄만 예외 (via `config`) |
+| T177 | `.env`의 `# vibe-signoff-ignore` 윗줄, 확인 필요 항목에 단 주석 | 둘 다 예외 |
+| T178 | `secrets_suspected`(hardcoded·public_env)만 있음 / `env_file`만 / 확실한 키와 함께 | 키 노출 `needs_review`(위치 옆 "이름=앞4자**** (이유)", 차단 없음) / `pass` / `fail` 차단 |
+| T179 | 예외 처리 3건 (주석 2, 설정 1) / 0건 | 리포트 `notes`: "키 탐지 예외 처리 N건 (주석 a건, 설정 b건). 예외가 맞는지 함께 검토하세요." / 표시 안 함 |
+
+### 키 탐지 기준값 (2026-12-05)
+
+키 후보(서비스 접두사가 맞는 값)마다 아래 순서로 정한다. 기준값은 `knowledge/kr/services.yaml` `secret_detection`에 있다.
+
+1. 접두사 앞에 영문자·숫자·`-`·`_`가 붙어 있으면 후보가 아니다 (T165).
+2. `private-key`(PEM 머리글)·`credentials-in-url`(`://아이디:비밀번호@`)은 형식만으로 **확실**.
+3. 본문이 **단어 조합 모양**이면 제외: `-`·`_`·`.`로 나눈 조각이 2개 이상이고 모두 영문자로만 됨. 숫자가 섞인 조각은 단어가 아니다. 조각이 하나뿐이면 단어 조합으로 보지 않는다 (AWS 본문 16자가 우연히 영문자뿐일 확률 약 3.6%).
+4. 본문에서 `-_.`를 뺀 뒤 글자 종류를 정한다: `hex`(0-9a-f) → `upper_digit`(A-Z0-9) → 그 외 `mixed`. 그 종류의 기준으로 섀넌 엔트로피를 비교한다: `exclude` 미만 제외, `certain` 미만 **확인 필요** (`low_entropy`).
+5. 맥락이 낮으면 **확인 필요** (`low_context`): 값이 CSS 클래스 속성(`css_attrs`), `import`·`from`·`require(` 경로, URL 안(앞에 `://` 또는 바로 앞이 `/`).
+6. **서비스 형식**(접두사 + 길이 + 허용 글자)이면 **확실**.
+7. 접두사만 맞는 **일반 패턴**은 대·소문자·숫자가 모두 섞여 있고 변수 이름에 `secret_names`(key·secret·token·password·credential)가 있을 때만 확실, 아니면 **확인 필요** (`generic`).
+
+`.env`에서 비밀 이름(SECRET·API_KEY 등) 변수는 값 모양과 상관없이 확실하다 (T173). 확실한 것은 `secrets_exposed`(차단), 확인 필요는 `secrets_suspected`(`review: true`, 차단 없음)로 나뉜다.
+
+**측정** (2026-12-05, Node `crypto.randomInt`로 만든 무작위 문자열 20,000개씩, 비트/글자)
+
+| 글자 종류 · 길이 | 최솟값 | 하위 0.1% | 하위 1% | 중앙값 | 이론 최대 |
+|---|---|---|---|---|---|
+| hex 20 | 2.46 | 2.69 | 2.90 | 3.38 | 4.00 |
+| hex 40 | 3.12 | 3.30 | 3.41 | 3.71 | 4.00 |
+| upper_digit 16 (AWS) | 2.66 | 2.90 | 3.08 | 3.63 | 4.00 |
+| mixed 20 | 3.25 | 3.48 | 3.65 | 4.02 | 4.32 |
+| mixed 32 | 3.89 | 4.08 | 4.20 | 4.54 | 5.00 |
+| mixed 48 | 4.39 | 4.54 | 4.64 | 4.93 | 5.58 |
+
+| 키가 아닌 문자열 | 엔트로피 |
+|---|---|
+| `runner-queue-processing-v2` | 3.47 |
+| `settings-panel-header-container-wrapper` | 3.61 |
+| `v1-2-3-release-candidate-20261205` | 3.85 |
+| 옛 fixture `FAKE_TEST_HARDCODED_DO_NOT_USE_1111111111` | 3.34 |
+| 옛 fixture `FAKE_TEST_KEY_DO_NOT_USE_0000000000000000` | 2.76 |
+| 자리표시 `your-api-key-here-xxxxxxxx` | 2.97 |
+| 반복 `aaaa…`, `XXXX…` | 0.00 |
+
+- **엔트로피만으로는 구분되지 않는다.** kebab 이름(3.47~3.61)과 버전 문자열(3.85)이 무작위 mixed 20자의 하위 0.1%(3.48)보다 높거나 비슷하다. 그래서 단어 조합 모양 검사(3번)와 형식·혼합·이름 조건(6~7번)을 함께 쓴다.
+- **엔트로피는 글자 종류와 길이에 따라 다르다.** 16진수는 이론 최대가 4.0이라 mixed 기준(3.4)을 같이 쓰면 16진수 키는 확실에 거의 못 들어가고, 짧은 AWS 본문(16자)도 최대가 4.0이다.
+- 기준값 = 그 종류의 짧은 본문 길이에서 잰 **하위 0.1% 바로 아래**(`certain`)와 **최솟값 아래**(`exclude`):
+
+  | 종류 | exclude | certain |
+  |---|---|---|
+  | hex | 2.3 | 2.6 |
+  | upper_digit | 2.5 | 2.8 |
+  | mixed | 3.0 | 3.4 |
+
+  긴 본문일수록 엔트로피가 높아지므로 짧은 길이 기준은 보수적이다(진짜 키가 확인 필요로 내려가는 쪽). 오탐이 테스트로 확인되면 이 값을 조정한다.
