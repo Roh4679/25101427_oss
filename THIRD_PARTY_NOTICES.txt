@@ -1,0 +1,69 @@
+제3자 고지 (Third-party notices)
+
+이 프로젝트의 일부 검사 규칙(검사 경로, 내용 시그니처)은 아래 오픈소스를 참고했다.
+코드를 복사하지 않고, 경로 목록과 판정에 쓰는 문자열·정규식 일부를 옮겨 와 JS 문법으로 새로 작성했다.
+
+────────────────────────────────────────
+nuclei-templates  https://github.com/projectdiscovery/nuclei-templates
+사용한 곳: lib/url-scan/db.ts, lib/url-scan/api.ts
+  - .git/config·.DS_Store·SQL 백업·package.json 내용 시그니처, SQL 백업 Range 요청
+  - pgAdmin·Mongo Express·Redis Commander·Supabase Studio 화면 제목
+  - Swagger/OpenAPI 경로, Ollama /api/tags, LiteLLM /model/info, 소스맵 판정 문자열
+라이선스:
+
+MIT License
+
+Copyright (c) 2025 ProjectDiscovery, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+────────────────────────────────────────
+gitleaks  https://github.com/gitleaks/gitleaks
+사용한 곳: lib/secrets.ts
+  - 비밀 키 모양 정규식: OpenAI, Anthropic, AWS, Stripe, GitHub, Slack, SendGrid, 개인 키, JWT, Google API 키
+  - 키 끝 경계 규칙, 규칙별 최소 엔트로피 값, AWS 예시 키(EXAMPLE) 제외
+라이선스:
+
+MIT License
+
+Copyright (c) 2019 Zachary Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+────────────────────────────────────────
+playwright-core  https://github.com/microsoft/playwright  (Apache-2.0)
+사용한 곳: lib/url-scan/browser.ts
+  - 코드를 복사하지 않고 라이브러리로만 불러 쓴다(npm 의존성). 브라우저는 따로 받지 않고 이 컴퓨터에 깔린 Chrome·Edge를 쓴다.
+  - 라이선스 전문은 node_modules/playwright-core/LICENSE 에 있다.

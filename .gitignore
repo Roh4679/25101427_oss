@@ -1,0 +1,20 @@
+scanner-analysis.md
+feature-tree-notes.txt
+CLAUDE.md
+file-map.txt
+
+# 설치·빌드 결과물
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# 비밀 값, 스캔 결과 (사용자 컴퓨터에만 남김)
+.env*.local
+data/
+
+# 디자인 참고용 스크린샷 (저장소에 올리지 않음)
+picture/
+
+# 도구 캐시
+.impeccable/
