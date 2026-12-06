@@ -20,7 +20,7 @@ interface VerifyInfo { host: string; dns: string; file: string; fileUrl: string 
 
 export default function Home() {
   const router = useRouter();
-  const [url, setUrl] = useState('http://localhost:4000');
+  const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'url' | 'code' | null>(null);
   const [step, setStep] = useState(0);
@@ -99,7 +99,7 @@ export default function Home() {
         <div className="field">
           <div className="field-label">점검할 대상</div>
           <input className="input-l" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500}
-            placeholder="사이트 주소(http://localhost:4000, example.com) 또는 프로젝트 폴더(C:\Users\나\projects\my-app)" aria-label="점검할 사이트 주소 또는 프로젝트 폴더 경로" />
+            placeholder="사이트 주소(URL) 또는 폴더 경로를 입력하세요" aria-label="점검할 사이트 주소 또는 프로젝트 폴더 경로" />
           {isFolder && <p className="hint">프로젝트 폴더로 인식했습니다. 코드를 읽기만 하며, 코드는 이 컴퓨터 밖으로 나가지 않습니다. node_modules와 빌드 결과물은 건너뜁니다.</p>}
         </div>
 
