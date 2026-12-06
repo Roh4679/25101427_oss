@@ -1,5 +1,5 @@
 // A-4 DB 검사: 민감 파일 노출, DB 관리 도구 노출
-// 경로: scanner-analysis.md 3-5절 (7)·(9). 내용 시그니처 일부는 nuclei-templates(MIT)를 참고했다 (THIRD_PARTY_NOTICES.txt).
+// 경로: 설계 단계에서 정한 검사 목록(내부 분석 문서). 내용 시그니처 일부는 nuclei-templates(MIT)를 참고했다 (THIRD_PARTY_NOTICES.txt).
 // 판정: 404 기준선과 다르고(probe().exists) + 경로별 내용 시그니처가 맞아야 발견. 200만 보고 판정하지 않는다.
 import type { Issue } from '../types.ts';
 import type { UrlContext, Probe } from './engine.ts';
@@ -77,7 +77,7 @@ export async function sensitiveFiles(ctx: UrlContext): Promise<Issue[]> {
 }
 
 // ── DB 관리 도구 ──
-// phpMyAdmin·adminer는 범위에서 뺐다 (scanner-analysis.md "서비스 목표와 범위")
+// phpMyAdmin·adminer는 범위에서 뺐다 (설계 단계에서 정한 서비스 목표와 범위)
 const PANEL_PATHS = ['/pgadmin', '/pgadmin4', '/browser/', '/mongo-express', '/redis-commander', '/project/default', '/db', '/database'];
 // 도구별 화면 제목 (전부 들어 있어야 함). 본문에 도구 이름이 나오는 소개 글은 잡지 않는다.
 const PANELS: [string, string[]][] = [

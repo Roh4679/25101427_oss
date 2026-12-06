@@ -1,6 +1,6 @@
 // 이슈 ID별 고정 정보 (feature-tree 0. 정적 카탈로그, 매핑 라벨)
 // 검사 모듈은 "어떤 ID를, 어떤 증거로 찾았는지"만 넘기고, 나머지는 여기서 채운다.
-// severity, 법 조항 라벨, 권장 조치, fixPrompt는 scanner-analysis.md 3-5절·6-1절·6-2절을 따른다.
+// severity, 법 조항 라벨, 권장 조치, fixPrompt는 설계 단계에서 정한 기준(내부 분석 문서, 저장소에는 없음)을 따른다.
 import type { Issue } from './types.ts';
 
 type CatalogEntry = Omit<Issue, 'evidence' | 'confidence'>;

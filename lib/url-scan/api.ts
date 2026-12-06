@@ -1,5 +1,5 @@
 // A-3 API 검사: Rate Limit 헤더, Next.js 개발 모드 잔재, 인증 없는 API·API 문서, 관리자 페이지, AI 엔드포인트, 소스맵
-// 경로: scanner-analysis.md 3-5절 (8)·(11)·(12). 일부 시그니처는 nuclei-templates(MIT)를 참고했다 (THIRD_PARTY_NOTICES.txt).
+// 경로: 설계 단계에서 정한 검사 목록(내부 분석 문서). 일부 시그니처는 nuclei-templates(MIT)를 참고했다 (THIRD_PARTY_NOTICES.txt).
 import type { Issue } from '../types.ts';
 import type { UrlContext, Probe } from './engine.ts';
 import { corsPaths } from './cors.ts';

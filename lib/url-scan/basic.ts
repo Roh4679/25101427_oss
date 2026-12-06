@@ -1,5 +1,5 @@
 // A-6 기본 보안 검사: 보안 헤더(HDR-001~006), 에러 페이지(ERR-001, ERR-003), Request ID
-// 판정 기준은 scanner-analysis.md 3-5절 (1)~(3)을 따른다.
+// 판정 기준은 설계 단계에서 정한 기준(내부 분석 문서)을 따른다.
 import type { Issue } from '../types.ts';
 import type { UrlContext } from './engine.ts';
 import { makeIssue } from '../catalog.ts';
